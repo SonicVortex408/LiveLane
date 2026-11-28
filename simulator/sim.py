@@ -153,13 +153,13 @@ class Scenario:
         if name in ("waterlogging", "all"):
             self.hazard_names.append("andheri_subway")
             L = Path(ROUTES["andheri_subway"]).L
-            for i in range(12):
+            for i in range(16):
                 vtype, spd = (("bus", 28) if i % 4 == 0 else ("bike", 34) if i % 3 == 0
                               else ("car", 30))
                 code = {"bus": "BEST", "bike": "BK", "car": "CX"}[vtype]
                 state = "MH01" if vtype == "bus" else "MH02"
                 self.fleet.append(Vehicle(f"{state}-{code}-{r.randint(1000, 9999)}",
-                                          vtype, "andheri_subway", spd, i * 2 * L / 12))
+                                          vtype, "andheri_subway", spd, i * 2 * L / 16))
         if name in ("ambulance", "monsoon", "all"):
             if name != "ambulance":
                 self.hazard_names.append("weh_vileparle")
