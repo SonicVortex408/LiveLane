@@ -1,0 +1,163 @@
+# LiveLane
+
+**Geofences that move, learn and heal themselves.** Built for Mumbai, running on Condense.
+
+Configure 2026 Mobility Hackathon · Team `sherlock-codes`
+
+Geofences today are drawn by hand and never change. Roads don't behave like that. In LiveLane the
+live vehicle data creates the geofences:
+
+| Living fence | Born when… | Dies when… | Alerts |
+|---|---|---|---|
+| 🚑 **Moving bubble** | An ambulance turns its siren on | The siren turns off, or the ambulance goes quiet | `AMBULANCE_APPROACH` to vehicles ahead and going the same way |
+| ⚠️ **Hazard zone** | 3 different vehicles brake hard within 100 m in 5 min (Andheri Subway waterlogging, WEH potholes) | 5 vehicles pass normally (it *heals*), or 15 min with no hard braking | `HAZARD_CREATED`, then `HAZARD_AHEAD` to approaching vehicles |
+| ◎ **Learned zone** | 3 different trucks stop within 120 m for 3+ min (EEH depot, fuel, dhaba) | Never: it is the fleet's memory | `ZONE_LEARNED`, then `SUSPICIOUS_STOP` for a 10+ min stop outside every known zone |
+
+**Cross-link:** the bubble engine also reads the zones topic. When a live hazard zone is within 1 km
+ahead of an ambulance, it raises `AMBULANCE_ROUTE_HAZARD` for the control room. That way the three
+fences work as one system.
+
+**Who it's for:** drivers ("Ambulance 300 m behind, move left"), city / fleet control rooms (live map
+of every zone, suspicious stops) and emergency services (hazards on the ambulance's path before it
+gets there).
+
+The logic is rule-based stream processing, not AI. Every threshold is listed below.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  SIM["Vehicle simulator<br/>(Condense input app or laptop)"] -->|sherlock-codes_vehicle-positions| HZ["Hazard detector<br/>(Condense transform)"]
+  SIM -->|vehicle-positions| BUB["Bubble engine<br/>(Condense transform)"]
+  SIM -->|vehicle-positions| LRN["Stop learner<br/>(Condense transform)"]
+  HZ -->|sherlock-codes_zones| BUB
+  HZ & BUB & LRN -->|zones + alerts| K[(Kafka topics)]
+  K -->|sherlock-codes_alerts| SPLIT["Split (no-code)<br/>severity = critical"]
+  SPLIT -->|sherlock-codes_alerts-critical| DASH
+  K --> DASH["Dashboard<br/>FastAPI + WebSocket + Leaflet"]
+```
+
+The engines never call each other. They only read and write topics. The dashboard only **displays**
+results. All detection runs inside Condense.
+
+| Topic | Partitions | Key | Holds |
+|---|---|---|---|
+| `sherlock-codes_vehicle-positions` | 3 | vehicle_id | One event per vehicle per tick |
+| `sherlock-codes_zones` | 1 | zone_id | Zone lifecycle: created / updated / expired |
+| `sherlock-codes_alerts` | 1 | vehicle or zone id | Every alert |
+| `sherlock-codes_alerts-critical` | 1 | same | Critical alerts only (from Split) |
+
+| App | Folder | Consumer group |
+|---|---|---|
+| Simulator | `simulator/` | (producer only) |
+| Hazard detector | `hazard_detector/` | `sherlock-codes_hazard-detector` |
+| Bubble engine | `bubble_engine/` | `sherlock-codes_bubble-engine` |
+| Stop learner | `stop_learner/` | `sherlock-codes_stop-learner` |
+| Dashboard | `dashboard/` | `sherlock-codes_dashboard` |
+
+Message contracts are in [docs/contracts.md](docs/contracts.md).
+Every alert carries `trigger_sent_at` (when the triggering position left the simulator) and
+`processed_at` (when the engine raised it). The dashboard shows the difference as a live latency
+badge.
+
+All windows and timeouts use the event's `ts` (simulation time), so the 60× learn scenario and
+replays behave the same as real time.
+
+## Repo layout
+
+```
+common/            kafka_util.py, geo.py  (source of truth; copied into each app)
+simulator/         main.py (Kafka loop) · sim.py (scenarios) · routes.py (Mumbai roads)
+hazard_detector/   main.py · hazard.py   (pure logic, unit-tested)
+bubble_engine/     main.py · bubble.py
+stop_learner/      main.py · learner.py
+dashboard/         app.py · static/ (index.html, app.js, style.css, vendored Leaflet)
+tools/             offline.py (whole pipeline in-memory) · sync_common.py
+tests/             test_pipeline.py
+docs/              contracts.md · condense-setup.md · demo-script.md
+```
+
+Condense builds each app from its own folder, so every app folder carries its own `Dockerfile`,
+`requirements.txt` and a copy of `kafka_util.py` / `geo.py`. Edit `common/`, then run
+`python tools/sync_common.py`.
+
+## Setup (laptop)
+
+Python 3.11+.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+copy .env.example .env                 # then put your Kafka password in .env
+```
+
+Create the four topics in the Kafka portal first (names above, replication 2, retention 1 day).
+
+### Check the logic without Kafka
+
+```powershell
+python -m pytest tests -q
+python tools/offline.py --scenario monsoon --seconds 300
+```
+
+### Run against the Hackathon Kafka cluster
+
+Each line is a separate terminal (skip any engine that is already running on Condense):
+
+```powershell
+python simulator/main.py --scenario all
+python hazard_detector/main.py
+python bubble_engine/main.py
+python stop_learner/main.py
+cd dashboard; uvicorn app:app --port 8000     # open http://localhost:8000
+```
+
+### Scenarios
+
+| `--scenario` | What happens | Speed |
+|---|---|---|
+| `waterlogging` | 12 vehicles shuttle through the Andheri Subway. It floods, they brake hard, a hazard zone is born, approaching vehicles are warned. After 5 min the water recedes, 5 vehicles pass normally and the zone heals. Repeats every 8 min. | 1× |
+| `ambulance` | `MH02-AMB-108` runs WEH northbound, Kalanagar → Andheri, siren on, through 28 vehicles. Cars ahead light up. Siren off on arrival. Repeats every 8 min. | 1× |
+| `monsoon` | Ambulance run plus waterlogging on the WEH at Vile Parle. Shows the **cross-link** alert about 3 min in. | 1× |
+| `learn` | 7 trucks loop the EEH between the Wadala depot, a Vikhroli fuel stop and the Mulund check-naka dhaba (5 min stops). Three zones are learned. Then one truck stops 25 min between Kanjurmarg and Bhandup and gets flagged. | 60× |
+| `all` | `waterlogging` + `monsoon` together (default) | 1× |
+
+To preview the UI with no Kafka at all: `LIVELANE_OFFLINE=monsoon uvicorn app:app` (PowerShell:
+`$env:LIVELANE_OFFLINE="monsoon"`). The page then shows an *offline preview* banner. Don't use it for
+the demo.
+
+## Deploying on Condense
+
+Step by step in [docs/condense-setup.md](docs/condense-setup.md). In short: connect the Kafka broker
+and this GitHub repo, then create one application per folder (simulator = input connector, engines =
+transforms). Set `KAFKA_BOOTSTRAP`, `KAFKA_USERNAME` and `KAFKA_PASSWORD` (secret) in the ENVs panel.
+Build, publish, deploy, and delete the draft.
+
+## Thresholds
+
+| Engine | Rule |
+|---|---|
+| Hazard | harsh brake = `accel_ms2 ≤ -4` above 5 km/h · 3 vehicles within 100 m in 5 min · zone radius 150 m · heals after 5 normal passes (≥ 25 km/h, no harsh brake) or 15 min · warns at 150 m–1 km, heading within 30° |
+| Bubble | radius 500 m · "ahead" = bearing from ambulance within 60° of its heading · same way = heading diff < 45° · ignore positions older than 10 s · once per pair per 30 s · cross-link within 1 km and 30° |
+| Learner | stop = < 2 km/h for 3 min · 3 vehicles within 120 m · known = within 250 m of a learned zone · suspicious = 10 min stop at an unknown place once 2 zones are learned · ambulances ignored |
+
+## Limitations
+
+- **All vehicle data is synthetic** and comes from our simulator (the data generator). Routes are hand-traced approximations of real Mumbai roads.
+- Alerts go to the dashboard, not to real vehicles. Real delivery would need V2X or a driver app.
+- Each engine keeps its state in memory and runs as a single instance. A restart forgets learned zones (it re-learns them from the stream). Production would checkpoint state, for example to MongoDB through a Condense connector.
+- "Ahead" uses straight-line bearings, not road topology, so a parallel service road can occasionally count.
+- The latency badge compares two machines' clocks (simulator and engine). It is accurate to the clock sync between them, usually a few ms.
+
+## Declarations
+
+- **AI tools:** Claude (Anthropic) helped write the code, the dashboard and this README. Every line was reviewed and is owned by the team. *(Add Vapr here if used.)*
+- **Libraries:** [confluent-kafka](https://github.com/confluentinc/confluent-kafka-python) (Apache 2.0), [FastAPI](https://fastapi.tiangolo.com) (MIT), [Uvicorn](https://www.uvicorn.org) (BSD-3), [python-dotenv](https://github.com/theskumar/python-dotenv) (BSD-3), [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, vendored in `dashboard/static/vendor/leaflet`), pytest (MIT).
+- **Map data:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), basemap tiles © [CARTO](https://carto.com/attributions). Fonts: Inter and JetBrains Mono (OFL) from Google Fonts.
+- **Data:** synthetic only. No real people's locations.
+- **Outside help:** Configure 2026 mentors / Discord (add specifics if any).
+
+## License
+
+[MIT](LICENSE)

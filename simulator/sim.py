@@ -1,0 +1,196 @@
+"""Synthetic Mumbai traffic for LiveLane. Pure logic (no Kafka) so it can be tested.
+
+Vehicles drive back and forth along real road polylines. Scenarios script the
+"interesting" moments: waterlogging that makes vehicles brake hard, an
+ambulance run with its siren on, and a truck fleet with regular stops plus one
+rogue stop. Every scenario repeats on a cycle so it can run unattended on
+Condense.
+"""
+import random
+
+from geo import bearing, dist_m
+from routes import EEH_ODD_STOP, EEH_STOPS, HAZARDS, ROUTES
+
+BRAKE_RADIUS_M = 40          # vehicles slam the brakes this close to a hazard
+
+
+class Path:
+    """A polyline driven out and back: position p in [0, 2L)."""
+
+    def __init__(self, pts):
+        self.pts = pts
+        self.legs = [dist_m(*a, *b) for a, b in zip(pts, pts[1:])]
+        self.cum = [0.0]
+        for leg in self.legs:
+            self.cum.append(self.cum[-1] + leg)
+        self.L = self.cum[-1]
+
+    def at_distance(self, s):
+        """(lat, lon, forward heading) at distance s along the polyline."""
+        s = max(0.0, min(self.L, s))
+        for i, leg in enumerate(self.legs):
+            if s <= self.cum[i + 1] or i == len(self.legs) - 1:
+                a, b = self.pts[i], self.pts[i + 1]
+                f = 0.0 if leg == 0 else (s - self.cum[i]) / leg
+                return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f,
+                        bearing(*a, *b))
+        return (*self.pts[-1], 0.0)
+
+    def at(self, p):
+        p %= 2 * self.L
+        if p <= self.L:
+            return self.at_distance(p)
+        lat, lon, h = self.at_distance(2 * self.L - p)
+        return lat, lon, (h + 180) % 360
+
+    def vertex(self, i, frac=0.0):
+        """Route distance of vertex i (+ a fraction of the next leg)."""
+        return self.cum[i] + (self.legs[i] * frac if frac else 0.0)
+
+    def both_ways(self, s):
+        """Path positions where the vehicle is at route distance s."""
+        return sorted({s % (2 * self.L), (2 * self.L - s) % (2 * self.L)})
+
+
+class Vehicle:
+    def __init__(self, vid, vtype, route, speed, offset_m=0.0, siren=False,
+                 one_way=False):
+        self.id, self.type, self.route = vid, vtype, route
+        self.path = Path(ROUTES[route])
+        self.base, self.speed = speed, speed
+        self.p = offset_m % (2 * self.path.L)
+        self.siren, self.one_way = siren, one_way
+        self.pause_until = 0.0
+        self.stops = []           # path positions where it pauses
+        self.stop_minutes = 0.0
+        self.extra_stop = None    # (path position, minutes): a one-off stop
+        self.active = True        # False = not on the road (sends nothing)
+        self.jitter = random.Random(hash(vid) & 0xFFFF)
+
+    def _advance(self, dist, now):
+        """Move along the path, pausing at the first stop crossed."""
+        old, new = self.p, self.p + dist
+        if self.extra_stop:
+            pos, minutes = self.extra_stop
+            for cand in (pos, pos + 2 * self.path.L):
+                if old < cand <= new:
+                    self.p, self.extra_stop = pos, None
+                    self.pause_until = now + minutes * 60
+                    return
+        for s in self.stops:
+            for cand in (s, s + 2 * self.path.L):
+                if old < cand <= new:
+                    self.p = cand % (2 * self.path.L)
+                    self.pause_until = now + self.stop_minutes * 60
+                    return
+        self.p = new % (2 * self.path.L)
+
+    def step(self, dt, now, hazards):
+        old = self.speed
+        lat, lon, _ = self.path.at(self.p)
+        if now < self.pause_until:
+            self.speed = 0.0
+        elif self.one_way and self.p >= self.path.L:
+            self.speed = 0.0                                   # arrived
+        elif any(dist_m(lat, lon, *h) < BRAKE_RADIUS_M for h in hazards):
+            self.speed = max(8.0, self.base * 0.25)            # harsh brake
+        else:
+            self.speed = min(self.base, self.speed + 8 * dt) * self.jitter.uniform(.97, 1.03)
+        if self.speed > 0:
+            dist = self.speed / 3.6 * dt
+            if self.one_way:
+                self.p = min(self.path.L, self.p + dist)
+            else:
+                self._advance(dist, now)
+        accel = (self.speed - old) / 3.6 / dt
+        lat, lon, hdg = self.path.at(self.p)
+        n = 0.00003   # ~3 m of GPS noise
+        return {
+            "vehicle_id": self.id, "type": self.type, "ts": int(now * 1000),
+            "lat": round(lat + self.jitter.uniform(-n, n), 6),
+            "lon": round(lon + self.jitter.uniform(-n, n), 6),
+            "speed_kmph": round(self.speed, 1), "heading_deg": round(hdg, 1),
+            "accel_ms2": round(accel, 2), "ignition": True,
+            "siren": bool(self.siren), "route": self.route,
+        }
+
+
+def hazard_point(name):
+    route, idx, _ = HAZARDS[name]
+    return ROUTES[route][idx]
+
+
+class Scenario:
+    """Builds a fleet and scripts events against the simulation clock."""
+
+    CYCLE = 480          # seconds per repeat (sim time)
+    HAZARD_ON = 300      # hazard active for the first 300 s of each cycle
+    AMB_DISPATCH = 15    # ambulance leaves Kalanagar 15 s into each cycle
+    ROGUE_AFTER = 40 * 60  # learn: one truck makes an odd stop after 40 sim min
+
+    def __init__(self, name, start):
+        self.name, self.start = name, start
+        self.fleet, self.hazard_names = [], []
+        self.ambulance = None
+        self.rogue, self.rogue_done = None, False
+        r = random.Random(7)
+        if name in ("waterlogging", "all"):
+            self.hazard_names.append("andheri_subway")
+            L = Path(ROUTES["andheri_subway"]).L
+            for i in range(12):
+                vtype, spd = (("bus", 28) if i % 4 == 0 else ("bike", 34) if i % 3 == 0
+                              else ("car", 30))
+                code = {"bus": "BEST", "bike": "BK", "car": "CX"}[vtype]
+                self.fleet.append(Vehicle(f"MH02-{code}-{r.randint(1000, 9999)}",
+                                          vtype, "andheri_subway", spd, i * 2 * L / 12))
+        if name in ("ambulance", "monsoon", "all"):
+            if name != "ambulance":
+                self.hazard_names.append("weh_vileparle")
+            L = Path(ROUTES["weh"]).L
+            n = 28
+            for i in range(n):
+                vtype, spd, code = (("truck", 38, "TR") if i % 5 == 0 else
+                                    ("bus", 34, "BEST") if i % 7 == 3 else ("car", 40, "CX"))
+                state = "MH43" if vtype == "truck" else "MH02" if i % 2 else "MH03"
+                self.fleet.append(Vehicle(f"{state}-{code}-{r.randint(1000, 9999)}",
+                                          vtype, "weh", spd, 250 + i * 2 * L / n))
+            self.ambulance = Vehicle("MH02-AMB-108", "ambulance", "weh_amb", 70, 0,
+                                     siren=False, one_way=True)
+            self.ambulance.active = False
+            self.fleet.append(self.ambulance)
+        if name == "learn":
+            path = Path(ROUTES["eeh"])
+            stops = sorted({q for i in EEH_STOPS for q in path.both_ways(path.vertex(i))})
+            for i in range(7):
+                v = Vehicle(f"MH43-TR-{r.randint(1000, 9999)}", "truck", "eeh", 40,
+                            i * 2 * path.L / 7)
+                v.stops, v.stop_minutes = stops, 5
+                self.fleet.append(v)
+            self.rogue = self.fleet[-1]
+            self.rogue_pos = path.both_ways(path.vertex(*EEH_ODD_STOP))[0]
+        if not self.fleet:
+            raise SystemExit(f"unknown scenario {name!r}")
+
+    def active_hazards(self, now):
+        t = (now - self.start) % self.CYCLE
+        return [hazard_point(h) for h in self.hazard_names] if t < self.HAZARD_ON else []
+
+    def script(self, now):
+        t = now - self.start
+        amb = self.ambulance
+        if amb is not None:
+            ct = t % self.CYCLE
+            if not amb.active and self.AMB_DISPATCH <= ct < self.AMB_DISPATCH + 60:
+                amb.p, amb.speed, amb.active, amb.siren = 0.0, 0.0, True, True
+            elif amb.active and amb.siren and amb.p >= amb.path.L:
+                amb.siren = False                     # arrived: siren off
+            elif amb.active and not amb.siren and ct < self.AMB_DISPATCH:
+                amb.active = False                    # off the road until next run
+        if self.rogue is not None and not self.rogue_done and t >= self.ROGUE_AFTER:
+            self.rogue.extra_stop = (self.rogue_pos, 25)  # long, unexplained stop
+            self.rogue_done = True
+
+    def tick(self, now, dt):
+        self.script(now)
+        hz = self.active_hazards(now)
+        return [v.step(dt, now, hz) for v in self.fleet if v.active]

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiveLane</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">◉</span>
+    <div>
+      <h1>LiveLane</h1>
+      <p>Geofences that move, learn and heal themselves · Mumbai · on Condense</p>
+    </div>
+  </div>
+  <div class="counters">
+    <div class="ctr"><b id="c-warned">0</b><span>vehicles warned</span></div>
+    <div class="ctr"><b id="c-hazards">0</b><span>hazards auto-detected</span></div>
+    <div class="ctr"><b id="c-learned">0</b><span>zones learned</span></div>
+    <div class="ctr"><b id="c-latency">–</b><span>avg detection latency</span></div>
+    <div class="ctr"><b id="c-vehicles">0</b><span>vehicles live</span></div>
+  </div>
+  <div class="status">
+    <span id="conn" class="dot off"></span><span id="conn-text">connecting…</span>
+    <button id="voice" title="Speak critical alerts aloud">🔇 Voice off</button>
+  </div>
+</header>
+<div id="offline" hidden>OFFLINE PREVIEW: engines are running inside the dashboard. Not the Condense pipeline.</div>
+<div id="banner" hidden></div>
+
+<main>
+  <div id="map"></div>
+  <aside>
+    <section>
+      <h2>Live alerts <small id="alert-count"></small></h2>
+      <ol id="alerts"></ol>
+    </section>
+    <section>
+      <h2>Zone lifecycle</h2>
+      <ol id="lifecycle"></ol>
+    </section>
+  </aside>
+</main>
+
+<div id="legend">
+  <span><i class="sw bubble"></i>Ambulance bubble</span>
+  <span><i class="sw hazard"></i>Hazard zone</span>
+  <span><i class="sw learned"></i>Learned zone</span>
+  <span><i class="vd amb"></i>Ambulance</span>
+  <span><i class="vd warned"></i>Warned vehicle</span>
+</div>
+
+<div id="driver" hidden>
+  <div class="phone">
+    <div class="notch"></div>
+    <button class="close" id="driver-close" aria-label="Close">×</button>
+    <div class="dhead">
+      <div class="vid" id="d-id"></div>
+      <div class="vmeta" id="d-meta"></div>
+    </div>
+    <div class="speed"><b id="d-speed">0</b><span>km/h</span></div>
+    <div class="arrowbox">
+      <div id="d-arrow" class="arrow">▲</div>
+      <div id="d-msg" class="dmsg">No alerts. Drive safe.</div>
+    </div>
+    <ol id="d-alerts"></ol>
+    <div class="dfoot">Driver's-eye view · alerts for this vehicle only</div>
+  </div>
+</div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
