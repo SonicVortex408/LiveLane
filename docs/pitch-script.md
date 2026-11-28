@@ -31,7 +31,7 @@ with pauses for the demo.
 
 **Screen:** `docs/architecture.png` full screen. Point with the cursor as you go.
 
-> "**Ingestion:** a simulator drives 53 vehicles along real Mumbai roads and sends about 55 position events a
+> "**Ingestion:** a simulator drives 65 vehicles along real Mumbai roads and sends about 65 position events a
 > second into a Kafka topic. All vehicle data in this demo is simulated.
 >
 > **Transform:** three engines consume that stream. The *hazard detector* creates a zone when three vehicles brake
@@ -81,9 +81,10 @@ cross-link fire (red route, distance tag, emergency panel, voice).
 
 **Screen:** dashboard during the `learn` scenario, EEH in view. Zones appear, then the suspicious-stop marker.
 
-> "On the Eastern Express Highway, a truck fleet runs at sixty-times speed. Three regular stops are learned from the
-> fleet's own behaviour: the Vikhroli depot, the Ghatkopar fuel pump and the Mulund check naka. Then one truck stops
-> for ten minutes at Bhandup, a place none of the fleet ever stops, and it's flagged straight away."
+> "On the Eastern Express Highway, a truck fleet runs live alongside everything else. Here it's sped up sixty
+> times: three regular stops are learned from the fleet's own behaviour, the Vikhroli depot, the Ghatkopar fuel
+> pump and the Mulund check naka. Then a truck stops at Bhandup, where the fleet never stops, and it's flagged
+> straight away. In the live pipeline the same thing happens in real time, every half hour."
 
 ## Scene 7: Why LiveLane should win (4:25–5:00)
 

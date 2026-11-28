@@ -3,7 +3,8 @@
 A "stop" = speed < 2 km/h for 3+ minutes (event time).
 Learned zone = 3 different vehicles stopped within 120 m of each other.
 Suspicious stop = stopped 10+ minutes more than 250 m from every learned zone,
-once at least 2 zones are learned. Ambulances are ignored.
+once at least 2 zones are learned. A flagged stop is removed from the learning
+evidence, so repeated anomalies don't turn into a "regular" stop. Ambulances are ignored.
 """
 from geo import cell, centroid, dist_m
 from kafka_util import T_ALERTS, T_POS, T_ZONES, alert
@@ -44,7 +45,7 @@ class StopLearner:
         if dur >= STOP_MIN and not s["counted"]:
             s["counted"] = True
             if not self.known(s["lat"], s["lon"]):
-                self.stops.append({"vid": vid, "lat": s["lat"], "lon": s["lon"]})
+                self.stops.append({"vid": vid, "lat": s["lat"], "lon": s["lon"], "start": s["start"]})
                 close = [x for x in self.stops
                          if dist_m(s["lat"], s["lon"], x["lat"], x["lon"]) <= CLUSTER_M]
                 vids = {x["vid"] for x in close}
@@ -67,6 +68,8 @@ class StopLearner:
         if (dur >= SUSPICIOUS and len(self.learned) >= MIN_ZONES
                 and key not in self.flagged and not self.known(s["lat"], s["lon"])):
             self.flagged.add(key)
+            # an anomaly is not evidence of a regular stop: drop it from the learning evidence
+            self.stops = [x for x in self.stops if not (x["vid"] == vid and x.get("start") == s["start"])]
             out.append((T_ALERTS, vid, alert(
                 "SUSPICIOUS_STOP", "warning", e,
                 f"{vid} stopped {dur // 60000} min at an unknown location",

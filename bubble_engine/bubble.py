@@ -5,7 +5,8 @@
 - Warns vehicles inside the bubble that are AHEAD of the ambulance and going
   the same way (AMBULANCE_APPROACH), at most once per pair per 30 s.
 - Cross-link: also reads the zones topic, and when an active hazard zone lies
-  within 1 km ahead of the ambulance raises AMBULANCE_ROUTE_HAZARD.
+  150 m - 1 km ahead of the ambulance raises AMBULANCE_ROUTE_HAZARD, once per
+  ambulance run and zone.
 """
 from geo import angle_diff, bearing, compass, dist_m
 from kafka_util import T_ALERTS, T_POS, T_ZONES, alert
@@ -17,14 +18,15 @@ STALE = 10_000
 THROTTLE = 30_000
 BUBBLE_EVERY = 1_000
 ROUTE_HAZARD_M = 1000
+ROUTE_HAZARD_MIN_M = 150     # closer than this the ambulance is already there: too late to divert
 ROUTE_HAZARD_ANGLE = 30
-ROUTE_HAZARD_THROTTLE = 60_000
 
 
 class BubbleEngine:
     def __init__(self):
         self.last_pos = {}
         self.last_alert = {}
+        self.route_warned = set()   # (ambulance, zone) pairs already warned this run
         self.bubbles = {}       # ambulance id -> last bubble zone event
         self.hazards = {}
 
@@ -61,6 +63,7 @@ class BubbleEngine:
             last = self.last_pos.get(aid)
             if last is None or now - last["ts"] > STALE:
                 b = self.bubbles.pop(aid)
+                self.route_warned = {k for k in self.route_warned if k[0] != aid}
                 out.append((T_ZONES, b["zone_id"], {**b, "action": "expired", "ts": now,
                                                     "reason": "ambulance went quiet"}))
 
@@ -70,6 +73,7 @@ class BubbleEngine:
             if e.get("kind") == "hazard":
                 if e.get("action") == "expired":
                     self.hazards.pop(e["zone_id"], None)
+                    self.route_warned = {k for k in self.route_warned if k[1] != e["zone_id"]}
                 else:
                     self.hazards[e["zone_id"]] = e
             return out
@@ -93,10 +97,11 @@ class BubbleEngine:
             for z in self.hazards.values():          # cross-link
                 d = dist_m(e["lat"], e["lon"], z["lat"], z["lon"])
                 brg = bearing(e["lat"], e["lon"], z["lat"], z["lon"])
-                if d < ROUTE_HAZARD_M and angle_diff(brg, e["heading_deg"]) < ROUTE_HAZARD_ANGLE:
+                if (ROUTE_HAZARD_MIN_M < d < ROUTE_HAZARD_M
+                        and angle_diff(brg, e["heading_deg"]) < ROUTE_HAZARD_ANGLE):
                     key = (vid, z["zone_id"])
-                    if e["ts"] - self.last_alert.get(key, -ROUTE_HAZARD_THROTTLE - 1) > ROUTE_HAZARD_THROTTLE:
-                        self.last_alert[key] = e["ts"]
+                    if key not in self.route_warned:
+                        self.route_warned.add(key)
                         out.append((T_ALERTS, z["zone_id"], alert(
                             "AMBULANCE_ROUTE_HAZARD", "critical", e,
                             f"{vid}: hazard {int(d)} m ahead on route - consider diverting",
@@ -105,6 +110,7 @@ class BubbleEngine:
                             direction=compass(brg))))
         elif is_amb and vid in self.bubbles:          # siren switched off
             b = self.bubbles.pop(vid)
+            self.route_warned = {k for k in self.route_warned if k[0] != vid}   # next run warns again
             out.append((T_ZONES, b["zone_id"], {**b, "action": "expired", "ts": e["ts"],
                                                 "reason": "siren off"}))
         else:
