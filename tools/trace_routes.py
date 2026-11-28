@@ -71,10 +71,50 @@ def osrm_leg(a, b):
     return None, None
 
 
+CHECK_M = 450              # a whole-road route must pass this close to every intermediate waypoint
+
+
+def osrm_whole(wps):
+    """One route from the first to the last waypoint (direction-constrained at both ends).
+    Accepted only if it passes within CHECK_M of every intermediate waypoint and isn't a detour."""
+    a, b = wps[0], wps[-1]
+    expected = sum(dist_m(p, q) for p, q in zip(wps, wps[1:]))
+    b0, b1 = bearing(wps[0], wps[1]), bearing(wps[-2], wps[-1])
+    for base in SERVERS:
+        for extra in (f"&bearings={b0},60;{b1},60&radiuses=150;150", ""):
+            url = (base + f"{a[1]},{a[0]};{b[1]},{b[0]}"
+                   + "?overview=full&geometries=geojson&continue_straight=true" + extra)
+            try:
+                data = _get(url)
+            except Exception as ex:  # noqa: BLE001
+                print(f"   {base.split('/')[2]}: {ex}")
+                time.sleep(1)
+                continue
+            time.sleep(1)
+            if data.get("code") != "Ok":
+                continue
+            route = data["routes"][0]
+            pts = [(round(lat, 6), round(lon, 6)) for lon, lat in route["geometry"]["coordinates"]]
+            misses = [round(min(dist_m(w, p) for p in pts)) for w in wps[1:-1]]
+            ok_near = all(m <= CHECK_M for m in misses)
+            ok_len = route["distance"] <= 1.45 * expected + 300
+            print(f"   whole route: {route['distance']:.0f} m (waypoint path {expected:.0f} m), "
+                  f"misses {misses} m -> {'ok' if ok_near and ok_len else 'rejected'}")
+            if ok_near and ok_len:
+                return pts
+    return None
+
+
 def main():
     out = {}
+    straight_legs = []
     for name, wps in WAYPOINTS.items():
         print(f"{name}: {len(wps)} waypoints")
+        whole = osrm_whole(wps) if len(wps) > 2 else None
+        if whole:
+            out[name] = {"waypoints": [list(w) for w in wps], "points": whole}
+            print(f"   -> {len(whole)} points (single road route)")
+            continue
         pts = [wps[0]]
         for i, (a, b) in enumerate(zip(wps, wps[1:])):
             leg, road = osrm_leg(a, b)
@@ -86,20 +126,18 @@ def main():
                 pts.append(b)
                 why = "no route" if not leg else f"detour {road:.0f} m vs {straight:.0f} m"
                 print(f"   leg {i}: {why} -> kept straight line (move waypoint {i + 1}?)")
+                straight_legs.append((name, i, round(straight)))
             time.sleep(1)          # be polite to the free public server
         out[name] = {"waypoints": [list(w) for w in wps], "points": pts}
         print(f"   -> {len(pts)} points")
     with open(TRACED_FILE, "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print("wrote", os.path.relpath(TRACED_FILE, ROOT))
-    # final check: any straight jump longer than 300 m means a leg didn't follow a road
-    bad = [(name, round(dist_m(p, q))) for name, rec in out.items()
-           for p, q in zip(rec["points"], rec["points"][1:]) if dist_m(p, q) > 300]
-    if bad:
-        print("\nWARNING: straight segments (no road found):", bad)
+    if straight_legs:
+        print("\nWARNING: these legs are straight lines (no road found):", straight_legs)
         print("Send this output to Claude: a waypoint needs moving.")
     else:
-        print("\nAll routes follow roads (no straight segment over 300 m).")
+        print("\nAll routes follow roads.")
 
 
 if __name__ == "__main__":
