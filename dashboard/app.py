@@ -80,8 +80,12 @@ class State:
 
     def snapshot(self):
         with self.lock:
-            now = max((v["ts"] for v in self.vehicles.values()), default=0)
-            fresh = {k: v for k, v in self.vehicles.items() if now - v["ts"] < 30_000}
+            # freshness by wall-clock arrival, not simulation time: the 60x learn scenario
+            # pushes event time hours ahead, which would hide real-time vehicles after a switch
+            wall = now_ms()
+            self.vehicles = {k: v for k, v in self.vehicles.items()
+                             if wall - v.get("received_at", wall) < 30_000}
+            fresh = self.vehicles
             lat = list(self.latencies)
             stats = {"warned": len(self.warned), "alerts": self.counts["alerts"],
                      "hazards": self.counts["zones_hazard"],
