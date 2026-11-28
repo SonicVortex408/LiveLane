@@ -32,22 +32,42 @@ def dist_m(a, b):
     return 2 * 6371000 * math.asin(math.sqrt(h))
 
 
+def bearing(a, b):
+    p1, p2 = math.radians(a[0]), math.radians(b[0])
+    dl = math.radians(b[1] - a[1])
+    x = math.sin(dl) * math.cos(p2)
+    y = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return int((math.degrees(math.atan2(x, y)) + 360) % 360)
+
+
+def _get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "livelane-route-tracer/1.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+
+
 def osrm_leg(a, b):
+    """Road path from a to b. Tries, in order: a route constrained to the direction of travel
+    (keeps both ends on the correct carriageway of a divided highway), then a plain route."""
     coords = f"{a[1]},{a[0]};{b[1]},{b[0]}"
+    br = bearing(a, b)
+    attempts = [f"&bearings={br},60;{br},60&radiuses=150;150", ""]
     for base in SERVERS:
-        url = base + coords + "?overview=full&geometries=geojson&continue_straight=true"
-        req = urllib.request.Request(url, headers={"User-Agent": "livelane-route-tracer/1.0"})
-        try:
-            with urllib.request.urlopen(req, timeout=20) as r:
-                data = json.load(r)
+        for extra in attempts:
+            url = base + coords + "?overview=full&geometries=geojson&continue_straight=true" + extra
+            try:
+                data = _get(url)
+            except Exception as ex:  # noqa: BLE001 - try the next option
+                print(f"   {base.split('/')[2]}: {ex}")
+                time.sleep(1)
+                continue
             if data.get("code") == "Ok":
                 route = data["routes"][0]
-                pts = [(round(lat, 6), round(lon, 6))
-                       for lon, lat in route["geometry"]["coordinates"]]
-                return pts, route["distance"]
-        except Exception as ex:  # noqa: BLE001 - try the next server
-            print(f"   {base.split('/')[2]}: {ex}")
-        time.sleep(1)
+                pts = [(round(lat, 6), round(lon, 6)) for lon, lat in route["geometry"]["coordinates"]]
+                if route["distance"] <= MAX_DETOUR * dist_m(a, b) + 150:
+                    return pts, route["distance"]
+                print(f"   detour {route['distance']:.0f} m ({'with' if extra else 'without'} bearings), retrying")
+            time.sleep(1)
     return None, None
 
 
@@ -59,7 +79,7 @@ def main():
         for i, (a, b) in enumerate(zip(wps, wps[1:])):
             leg, road = osrm_leg(a, b)
             straight = dist_m(a, b)
-            if leg and road <= MAX_DETOUR * straight + 150:
+            if leg:
                 pts += leg[1:] if dist_m(pts[-1], leg[0]) < 60 else leg
                 print(f"   leg {i}: road {road:.0f} m vs straight {straight:.0f} m  ok")
             else:
@@ -72,6 +92,14 @@ def main():
     with open(TRACED_FILE, "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print("wrote", os.path.relpath(TRACED_FILE, ROOT))
+    # final check: any straight jump longer than 300 m means a leg didn't follow a road
+    bad = [(name, round(dist_m(p, q))) for name, rec in out.items()
+           for p, q in zip(rec["points"], rec["points"][1:]) if dist_m(p, q) > 300]
+    if bad:
+        print("\nWARNING: straight segments (no road found):", bad)
+        print("Send this output to Claude: a waypoint needs moving.")
+    else:
+        print("\nAll routes follow roads (no straight segment over 300 m).")
 
 
 if __name__ == "__main__":
