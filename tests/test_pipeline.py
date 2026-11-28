@@ -57,6 +57,15 @@ def test_learn_scenario_learns_three_zones_and_one_rogue_stop():
     assert "HAZARD_CREATED" not in k
 
 
+def test_all_learns_the_eeh_fleet_live_alongside_everything_else():
+    alerts, _ = run("all", 40 * 60, verbose=False)
+    k = kinds(alerts)
+    assert k["ZONE_LEARNED"] == 3              # the fleet's three regular stops, learned in real time
+    assert k["SUSPICIOUS_STOP"] >= 1           # the first rogue stop at Bhandup gets flagged
+    runs = 1 + (40 * 60 - 15) // 480           # ambulance dispatches in 40 min
+    assert 1 <= k["AMBULANCE_ROUTE_HAZARD"] <= runs   # at most one cross-link alert per run
+
+
 def test_latency_fields_present():
     alerts, _ = run("monsoon", 200, verbose=False)
     assert alerts and all("trigger_sent_at" in a and "processed_at" in a for a in alerts)

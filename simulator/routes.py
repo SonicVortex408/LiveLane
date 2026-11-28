@@ -55,7 +55,13 @@ EEH_STOPS = {
     "Ghatkopar fuel pump": (19.0860, 72.9080),
     "Mulund check naka": (19.1880, 72.9610),
 }
-EEH_ODD_STOP = (19.1420, 72.9372)   # Bhandup: not a known stop
+EEH_ODD_STOP = (19.1420, 72.9372)   # Bhandup: not a known stop (the `learn` clip uses this one)
+# Real-time scenarios rotate rogue stops over several unknown places on the EEH
+EEH_ODD_STOPS = {
+    "Bhandup": (19.1420, 72.9372),
+    "Kanjurmarg": (19.1250, 72.9318),
+    "Chunabhatti": (19.0610, 72.8890),
+}
 
 HOSPITAL = "Andheri"
 

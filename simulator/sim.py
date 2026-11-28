@@ -2,15 +2,16 @@
 
 Vehicles drive back and forth along real road polylines. Scenarios script the
 "interesting" moments: waterlogging that makes vehicles brake hard, an
-ambulance run with its siren on, and a truck fleet with regular stops plus one
-rogue stop. Every scenario repeats on a cycle so it can run unattended on
-Condense.
+ambulance run with its siren on, and a truck fleet with regular stops plus
+recurring rogue stops. Everything repeats so it can run unattended on Condense.
+`all` runs every road in real time; `learn` runs the truck fleet alone at 60x.
 """
 import math
 import random
+import zlib
 
 from geo import bearing, dist_m
-from routes import EEH_ODD_STOP, EEH_STOPS, HAZARDS, ROUTES
+from routes import EEH_ODD_STOP, EEH_ODD_STOPS, EEH_STOPS, HAZARDS, ROUTES
 
 BRAKE_RADIUS_M = 40          # vehicles slam the brakes this close to a hazard
 
@@ -81,7 +82,7 @@ class Vehicle:
         self.stop_minutes = 0.0
         self.extra_stop = None    # (path position, minutes): a one-off stop
         self.active = True        # False = not on the road (sends nothing)
-        self.jitter = random.Random(hash(vid) & 0xFFFF)
+        self.jitter = random.Random(zlib.crc32(vid.encode()))   # stable across runs (hash() is not)
 
     def _advance(self, dist, now):
         """Move along the path, pausing at the first stop crossed."""
@@ -142,13 +143,19 @@ class Scenario:
     CYCLE = 480          # seconds per repeat (sim time)
     HAZARD_ON = 300      # hazard active for the first 300 s of each cycle
     AMB_DISPATCH = 15    # ambulance leaves Kalanagar 15 s into each cycle
-    ROGUE_AFTER = 40 * 60  # learn: one truck makes an odd stop after 40 sim min
+    # EEH truck fleet. `learn` runs it alone at 60x for a quick demo; `all` and `fleet` run it in
+    # real time next to the other roads, so the stop learner builds its zones live.
+    FLEET = {  # scenario -> (trucks, minutes per regular stop, first odd stop, odd stop every, odd stop minutes)
+        "learn": (7, 5, 40 * 60, None, 25),
+        "fleet": (12, 4, 18 * 60, 30 * 60, 12),
+        "all": (12, 4, 18 * 60, 30 * 60, 12),
+    }
 
     def __init__(self, name, start):
         self.name, self.start = name, start
         self.fleet, self.hazard_names = [], []
         self.ambulance = None
-        self.rogue, self.rogue_done = None, False
+        self.trucks, self.rogue_pos, self.next_odd, self.odd_count = [], None, None, 0
         r = random.Random(7)
         if name in ("waterlogging", "all"):
             self.hazard_names.append("andheri_subway")
@@ -175,17 +182,20 @@ class Scenario:
                                      siren=False, one_way=True)
             self.ambulance.active = False
             self.fleet.append(self.ambulance)
-        if name == "learn":
+        if name in self.FLEET:
+            n, stop_min, first_odd, _every, _odd_min = self.FLEET[name]
             path = Path(ROUTES["eeh"])
             stops = sorted({q for pt in EEH_STOPS.values()
                             for q in path.both_ways(path.project(*pt))})
-            for i in range(7):
-                v = Vehicle(f"{'MH04' if i % 2 else 'MH43'}-TR-{r.randint(1000, 9999)}", "truck", "eeh", 40,
-                            i * 2 * path.L / 7)
-                v.stops, v.stop_minutes = stops, 5
+            for i in range(n):
+                v = Vehicle(f"{'MH04' if i % 2 else 'MH43'}-TR-{r.randint(1000, 9999)}", "truck",
+                            "eeh", 40, i * 2 * path.L / n)
+                v.stops, v.stop_minutes = stops, stop_min
+                self.trucks.append(v)
                 self.fleet.append(v)
-            self.rogue = self.fleet[-1]
-            self.rogue_pos = path.both_ways(path.project(*EEH_ODD_STOP))[0]
+            spots = [EEH_ODD_STOP] if name == "learn" else list(EEH_ODD_STOPS.values())
+            self.rogue_pos = sorted({q for pt in spots for q in path.both_ways(path.project(*pt))})
+            self.next_odd = first_odd
         if not self.fleet:
             raise SystemExit(f"unknown scenario {name!r}")
         self.hazard_cache = {True: [hazard_point(h) for h in self.hazard_names], False: []}
@@ -204,9 +214,21 @@ class Scenario:
                 amb.siren = False                     # arrived: siren off
             elif amb.active and not amb.siren and ct < self.AMB_DISPATCH:
                 amb.active = False                    # off the road until next run
-        if self.rogue is not None and not self.rogue_done and t >= self.ROGUE_AFTER:
-            self.rogue.extra_stop = (self.rogue_pos, 25)  # long, unexplained stop
-            self.rogue_done = True
+        if self.next_odd is not None and t >= self.next_odd:
+            self._send_rogue(now)
+
+    def _send_rogue(self, now):
+        """The moving truck that will reach the odd spot soonest makes a long, unexplained stop."""
+        _n, _stop, first, every, minutes = self.FLEET[self.name]
+        two_l = 2 * self.trucks[0].path.L
+        free = [v for v in self.trucks if v.extra_stop is None]
+        options = [((pos - v.p) % two_l, i, v, pos) for i, v in enumerate(free) for pos in self.rogue_pos
+                   if (pos - v.p) % two_l > 100]        # nearest truck to any odd spot, in either direction
+        if options:
+            _ahead, _i, truck, pos = min(options)
+            truck.extra_stop = (pos, minutes)
+            self.odd_count += 1
+        self.next_odd = first + self.odd_count * every if every else None
 
     def tick(self, now, dt):
         self.script(now)

@@ -14,7 +14,7 @@ live vehicle data creates the geofences:
 |---|---|---|---|
 | 🚑 **Moving bubble** | An ambulance turns its siren on | The siren turns off, or the ambulance goes quiet | `AMBULANCE_APPROACH` to vehicles ahead and going the same way |
 | ⚠️ **Hazard zone** | 3 different vehicles brake hard within 100 m in 5 min (Andheri Subway waterlogging, WEH potholes) | 5 vehicles pass normally (it *heals*), or 15 min with no hard braking | `HAZARD_CREATED`, then `HAZARD_AHEAD` to approaching vehicles |
-| ◎ **Learned zone** | 3 different trucks stop within 120 m for 3+ min (EEH: Vikhroli depot, Ghatkopar fuel pump, Mulund check naka) | Never: it is the fleet's memory | `ZONE_LEARNED`, then `SUSPICIOUS_STOP` for a 10+ min stop outside every known zone |
+| ◎ **Learned zone** | 3 different trucks stop within 120 m for 3+ min (EEH: Vikhroli depot, Ghatkopar fuel pump, Mulund check naka); flagged anomalies never count as evidence | Never: it is the fleet's memory | `ZONE_LEARNED`, then `SUSPICIOUS_STOP` for a 10+ min stop outside every known zone |
 
 **Cross-link:** the bubble engine also reads the zones topic. When a live hazard zone is within 1 km
 ahead of an ambulance, it raises `AMBULANCE_ROUTE_HAZARD` for the control room. That way the three
@@ -122,8 +122,8 @@ cd dashboard; uvicorn app:app --port 8000     # open http://localhost:8000
 | `waterlogging` | 12 vehicles shuttle through the Andheri Subway. It floods, they brake hard, a hazard zone is born, approaching vehicles are warned. After 5 min the water recedes, 5 vehicles pass normally and the zone heals. Repeats every 8 min. | 1× |
 | `ambulance` | `MH01-AMB-108` runs the WEH northbound, Bandra (Kalanagar) → Andheri, siren on, through 36 vehicles on the Bandra–Goregaon stretch. Cars ahead light up. Siren off on arrival. Repeats every 8 min. | 1× |
 | `monsoon` | Ambulance run plus waterlogging on the WEH at Vile Parle. Shows the **cross-link** alert about 4 min in. | 1× |
-| `learn` | 7 trucks (MH-04 / MH-43) run the EEH between Sion and the Mulund check naka, stopping 5 min at the Vikhroli depot, the Ghatkopar fuel pump and the check naka. Three zones are learned. Then one truck stops 25 min at Bhandup and gets flagged. | 60× |
-| `all` | `waterlogging` + `monsoon` together (default) | 1× |
+| `learn` | The EEH truck fleet alone at **60× speed**, for a quick demo: three regular stops are learned in about 40 s, then one truck stops 25 min at Bhandup and gets flagged. | 60× |
+| `all` | **Everything at once, in real time** (default, what runs on Condense): `waterlogging` + `monsoon` plus 12 trucks on the EEH. The stop learner learns the fleet's three stops live within ~16 min, and from ~30 min a truck makes an unexplained 12-min stop at Chunabhatti, Kanjurmarg or Bhandup about every 30 min. | 1× |
 
 To preview the UI with no Kafka at all: `LIVELANE_OFFLINE=monsoon uvicorn app:app` (PowerShell:
 `$env:LIVELANE_OFFLINE="monsoon"`). The page then shows an *offline preview* banner. Don't use it for
@@ -159,7 +159,7 @@ Step-by-step deployment, variables and scenario switching: [docs/condense-setup.
 
 ## How LiveLane uses Condense
 
-- **Ingestion:** the vehicle simulator runs as a Condense **Input Connector** app and publishes ~55 positions per second.
+- **Ingestion:** the vehicle simulator runs as a Condense **Input Connector** app and publishes ~65 positions per second.
 - **Processing:** three Condense **Transform** apps (hazard detector, bubble engine, stop learner) consume the
   stream, keep per-vehicle state in event time, and publish zone lifecycle events and alerts.
 - **Composition:** engines never call each other. The bubble engine subscribes to the hazard detector's zones
