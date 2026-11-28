@@ -6,6 +6,7 @@ ambulance run with its siren on, and a truck fleet with regular stops plus one
 rogue stop. Every scenario repeats on a cycle so it can run unattended on
 Condense.
 """
+import math
 import random
 
 from geo import bearing, dist_m
@@ -43,9 +44,24 @@ class Path:
         lat, lon, h = self.at_distance(2 * self.L - p)
         return lat, lon, (h + 180) % 360
 
-    def vertex(self, i, frac=0.0):
-        """Route distance of vertex i (+ a fraction of the next leg)."""
-        return self.cum[i] + (self.legs[i] * frac if frac else 0.0)
+    def project(self, lat, lon):
+        """Route distance of the point on the polyline nearest to (lat, lon)."""
+        best, best_s = float("inf"), 0.0
+        k = math.cos(math.radians(lat))
+        for i, (a, b) in enumerate(zip(self.pts, self.pts[1:])):
+            ax, ay = (a[1] - lon) * k, a[0] - lat
+            bx, by = (b[1] - lon) * k, b[0] - lat
+            dx, dy = bx - ax, by - ay
+            seg = dx * dx + dy * dy
+            f = 0.0 if seg == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / seg))
+            d = (ax + f * dx) ** 2 + (ay + f * dy) ** 2
+            if d < best:
+                best, best_s = d, self.cum[i] + f * self.legs[i]
+        return best_s
+
+    def snap(self, lat, lon):
+        lat2, lon2, _ = self.at_distance(self.project(lat, lon))
+        return lat2, lon2
 
     def both_ways(self, s):
         """Path positions where the vehicle is at route distance s."""
@@ -116,8 +132,8 @@ class Vehicle:
 
 
 def hazard_point(name):
-    route, idx, _ = HAZARDS[name]
-    return ROUTES[route][idx]
+    route, pt, _ = HAZARDS[name]
+    return Path(ROUTES[route]).snap(*pt)
 
 
 class Scenario:
@@ -160,20 +176,21 @@ class Scenario:
             self.fleet.append(self.ambulance)
         if name == "learn":
             path = Path(ROUTES["eeh"])
-            stops = sorted({q for i in EEH_STOPS for q in path.both_ways(path.vertex(i))})
+            stops = sorted({q for pt in EEH_STOPS.values()
+                            for q in path.both_ways(path.project(*pt))})
             for i in range(7):
                 v = Vehicle(f"MH43-TR-{r.randint(1000, 9999)}", "truck", "eeh", 40,
                             i * 2 * path.L / 7)
                 v.stops, v.stop_minutes = stops, 5
                 self.fleet.append(v)
             self.rogue = self.fleet[-1]
-            self.rogue_pos = path.both_ways(path.vertex(*EEH_ODD_STOP))[0]
+            self.rogue_pos = path.both_ways(path.project(*EEH_ODD_STOP))[0]
         if not self.fleet:
             raise SystemExit(f"unknown scenario {name!r}")
+        self.hazard_cache = {True: [hazard_point(h) for h in self.hazard_names], False: []}
 
     def active_hazards(self, now):
-        t = (now - self.start) % self.CYCLE
-        return [hazard_point(h) for h in self.hazard_names] if t < self.HAZARD_ON else []
+        return (now - self.start) % self.CYCLE < self.HAZARD_ON
 
     def script(self, now):
         t = now - self.start
@@ -192,5 +209,5 @@ class Scenario:
 
     def tick(self, now, dt):
         self.script(now)
-        hz = self.active_hazards(now)
+        hz = self.hazard_cache.get(bool(self.active_hazards(now)))
         return [v.step(dt, now, hz) for v in self.fleet if v.active]

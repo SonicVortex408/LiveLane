@@ -1,12 +1,16 @@
-"""Mumbai road polylines for the LiveLane simulator.
+"""Mumbai road routes for the LiveLane simulator.
 
-Points are approximate positions along real roads, traced by hand from
-OpenStreetMap. They are good enough for a city-scale demo; refine them by
-right-clicking points on openstreetmap.org for a smoother animation.
+WAYPOINTS are hand-picked points along real roads. Run
+    python tools/trace_routes.py
+once (on a machine with internet) to turn them into road-following
+geometry from OpenStreetMap via the public OSRM router; the result is saved
+in routes_traced.json next to this file and used automatically.
 All data produced from these routes is synthetic.
 """
+import json
+import os
 
-ROUTES = {
+WAYPOINTS = {
     # Western Express Highway, northbound: Kalanagar (Bandra E) -> Jogeshwari (JVLR)
     "weh": [
         (19.0595, 72.8497),   # Kalanagar junction, Bandra East
@@ -47,14 +51,36 @@ ROUTES = {
     ],
 }
 
-# Hazards are placed on route vertices so every vehicle on that road passes them.
+# Hazards and stops are coordinates; the simulator snaps them onto the route.
 HAZARDS = {
-    "andheri_subway": ("andheri_subway", 3, "Waterlogging at Andheri Subway"),
-    "weh_vileparle": ("weh", 4, "Waterlogging / potholes on WEH at Vile Parle"),
+    "andheri_subway": ("andheri_subway", (19.1194, 72.8466), "Waterlogging at Andheri Subway"),
+    "weh_vileparle": ("weh", (19.0985, 72.8556), "Waterlogging / potholes on WEH at Vile Parle"),
 }
 
-# Learn scenario: regular truck stops (route vertex index) and one unusual spot.
-EEH_STOPS = {0: "Wadala depot", 4: "Vikhroli fuel station", 7: "Mulund check naka dhaba"}
-EEH_ODD_STOP = (5, 0.5)   # halfway Kanjurmarg -> Bhandup: not a known stop
+# Learn scenario: regular truck stops on the EEH and one unusual spot.
+EEH_STOPS = {
+    "Wadala depot": (19.0300, 72.8652),
+    "Vikhroli fuel station": (19.1080, 72.9262),
+    "Mulund check naka dhaba": (19.1740, 72.9561),
+}
+EEH_ODD_STOP = (19.1335, 72.9345)   # between Kanjurmarg and Bhandup: not a known stop
 
 HOSPITAL = "Kokilaben Hospital, Andheri"
+
+
+TRACED_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "routes_traced.json")
+
+
+def _load():
+    routes = {k: list(v) for k, v in WAYPOINTS.items()}
+    try:
+        with open(TRACED_FILE) as f:
+            for name, pts in json.load(f).items():
+                if name in routes and len(pts) >= 2:
+                    routes[name] = [tuple(p) for p in pts]
+    except (OSError, ValueError):
+        pass        # no traced file yet: fall back to straight lines between waypoints
+    return routes
+
+
+ROUTES = _load()

@@ -92,6 +92,13 @@ pip install -r requirements-dev.txt
 copy .env.example .env                 # then put your Kafka password in .env
 ```
 
+Trace the routes onto real roads once (free public OSRM router on OpenStreetMap data, no key),
+then commit `simulator/routes_traced.json` so Condense uses it too:
+
+```powershell
+python tools/trace_routes.py
+```
+
 Create the four topics in the Kafka portal first (names above, replication 2, retention 1 day).
 
 ### Check the logic without Kafka
@@ -144,7 +151,7 @@ Build, publish, deploy, and delete the draft.
 
 ## Limitations
 
-- **All vehicle data is synthetic** and comes from our simulator (the data generator). Routes are hand-traced approximations of real Mumbai roads.
+- **All vehicle data is synthetic** and comes from our simulator (the data generator). Routes follow real Mumbai roads (OSRM on OpenStreetMap), but both directions share one carriageway line.
 - Alerts go to the dashboard, not to real vehicles. Real delivery would need V2X or a driver app.
 - Each engine keeps its state in memory and runs as a single instance. A restart forgets learned zones (it re-learns them from the stream). Production would checkpoint state, for example to MongoDB through a Condense connector.
 - "Ahead" uses straight-line bearings, not road topology, so a parallel service road can occasionally count.
@@ -154,6 +161,7 @@ Build, publish, deploy, and delete the draft.
 
 - **AI tools:** Claude (Anthropic) helped write the code, the dashboard and this README. Every line was reviewed and is owned by the team. *(Add Vapr here if used.)*
 - **Libraries:** [confluent-kafka](https://github.com/confluentinc/confluent-kafka-python) (Apache 2.0), [FastAPI](https://fastapi.tiangolo.com) (MIT), [Uvicorn](https://www.uvicorn.org) (BSD-3), [python-dotenv](https://github.com/theskumar/python-dotenv) (BSD-3), [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, vendored in `dashboard/static/vendor/leaflet`), pytest (MIT).
+- **Road geometry:** traced once with the public [OSRM](https://project-osrm.org) demo router (BSD-2) on OpenStreetMap data (`tools/trace_routes.py`).
 - **Map data and tiles:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), standard OSM tile server (darkened with CSS). Fonts: Inter and JetBrains Mono (OFL) from Google Fonts.
 - **Data:** synthetic only. No real people's locations.
 - **Outside help:** Configure 2026 mentors / Discord (add specifics if any).
