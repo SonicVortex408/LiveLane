@@ -28,17 +28,9 @@ The logic is rule-based stream processing, not AI. Every threshold is listed bel
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  SIM["Vehicle simulator<br/>(Condense input app or laptop)"] -->|sherlock-codes_vehicle-positions| HZ["Hazard detector<br/>(Condense transform)"]
-  SIM -->|vehicle-positions| BUB["Bubble engine<br/>(Condense transform)"]
-  SIM -->|vehicle-positions| LRN["Stop learner<br/>(Condense transform)"]
-  HZ -->|sherlock-codes_zones| BUB
-  HZ & BUB & LRN -->|zones + alerts| K[(Kafka topics)]
-  K -->|sherlock-codes_alerts| SPLIT["Split (no-code)<br/>severity = critical"]
-  SPLIT -->|sherlock-codes_alerts-critical| DASH
-  K --> DASH["Dashboard<br/>FastAPI + WebSocket + Leaflet"]
-```
+![LiveLane architecture](docs/architecture.png)
+
+*(Source: [docs/architecture.svg](docs/architecture.svg).)*
 
 The engines never call each other. They only read and write topics. The dashboard only **displays**
 results. All detection runs inside Condense.
@@ -48,7 +40,7 @@ results. All detection runs inside Condense.
 | `sherlock-codes_vehicle-positions` | 3 | vehicle_id | One event per vehicle per tick |
 | `sherlock-codes_zones` | 1 | zone_id | Zone lifecycle: created / updated / expired |
 | `sherlock-codes_alerts` | 1 | vehicle or zone id | Every alert |
-| `sherlock-codes_alerts-critical` | 1 | same | Critical alerts only (from Split) |
+| `sherlock-codes_alerts-critical` | 1 | same | Reserved for critical-only routing (the dashboard reads it if present; no Split block is available in this workspace) |
 
 | App | Folder | Consumer group |
 |---|---|---|
@@ -163,6 +155,36 @@ detection latency (triggering position → engine alert) is about **10 ms**.
 
 Step-by-step deployment, variables and scenario switching: [docs/condense-setup.md](docs/condense-setup.md).
 
+## How LiveLane uses Condense
+
+- **Ingestion:** the vehicle simulator runs as a Condense **Input Connector** app and publishes ~55 positions per second.
+- **Processing:** three Condense **Transform** apps (hazard detector, bubble engine, stop learner) consume the
+  stream, keep per-vehicle state in event time, and publish zone lifecycle events and alerts.
+- **Composition:** engines never call each other. The bubble engine subscribes to the hazard detector's zones
+  topic, which is what makes the ambulance ↔ hazard cross-link work.
+- **Operations:** apps are built from this repo in Condense's IDE, published as versioned Docker images and deployed
+  onto the pipeline. We monitor them with Condense's logs and observability.
+- **Latency:** with every stage on Condense, a triggering position becomes an alert in about **10 ms**.
+
+## Challenges
+
+- **Builds without PyPI:** Condense's build server timed out reaching pypi.org. Each app now bundles its two
+  Python wheels and installs with `--no-index`.
+- **ACL-safe Kafka:** the team ACL covers `sherlock-codes_*` topics and groups only, so idempotent producers
+  are off and every consumer group carries the prefix.
+- **Mixed clocks:** all windows use event time, so the 60× learn scenario and the real-time scenarios use the
+  same engine code, but they must not run at the same time.
+- **Making it look real:** routes are traced onto real roads, and the dashboard interpolates motion between
+  updates and batches WebSocket traffic to 4 updates a second.
+
+## Next steps
+
+- Real telematics feeds (AIS-140 devices on Mumbai buses and ambulances) instead of the simulator.
+- Deliver alerts to vehicles: a driver app or V2X, not just the dashboard.
+- Persist zones and learned stops (Condense's Kafka → NATS → MongoDB connectors) so state survives restarts
+  and builds up a city-wide hazard history.
+- Use road topology ("ahead on the same road") instead of straight-line bearings.
+
 ## Thresholds
 
 | Engine | Rule |
@@ -181,12 +203,18 @@ Step-by-step deployment, variables and scenario switching: [docs/condense-setup.
 
 ## Declarations
 
-- **AI tools:** Claude (Anthropic) helped write the code, the dashboard and this README. Every line was reviewed and is owned by the team. *(Add Vapr here if used.)*
+- **AI tools:** Claude (Anthropic) was used as a coding assistant throughout. It wrote most of the code (simulator,
+  engines, dashboard), the tests, the docs and the architecture diagram; commits it authored are attributed to
+  "Claude" in the history. We checked the work by running the unit/scenario tests (`tests/`), running every
+  scenario against the live Hackathon Kafka cluster and on Condense, and reviewing the engine logic and
+  thresholds. The design, Mumbai scenarios, Condense setup and deployment were done by the team, and we take
+  responsibility for everything submitted.
 - **Libraries:** [confluent-kafka](https://github.com/confluentinc/confluent-kafka-python) (Apache 2.0), [FastAPI](https://fastapi.tiangolo.com) (MIT), [Uvicorn](https://www.uvicorn.org) (BSD-3), [python-dotenv](https://github.com/theskumar/python-dotenv) (BSD-3), [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, vendored in `dashboard/static/vendor/leaflet`), [GSAP](https://gsap.com) 3.13 (GSAP Standard "no charge" license, vendored in `dashboard/static/vendor/gsap`) for UI motion, pytest (MIT).
 - **Road geometry:** traced once with the public [OSRM](https://project-osrm.org) demo router (BSD-2) on OpenStreetMap data (`tools/trace_routes.py`).
 - **Map data and tiles:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Basemaps: Esri World Dark Gray Canvas and World Imagery (© Esri, Maxar, Earthstar Geographics; keyless public tile services, attribution shown on the map), with the standard OSM tiles as a fallback. Fonts: Inter and JetBrains Mono (OFL) from Google Fonts.
 - **Data:** synthetic only. No real people's locations.
-- **Outside help:** Configure 2026 mentors / Discord (add specifics if any).
+- **Outside help:** one question in Discord #condense-help, answered by a Condense mentor (whether the workspace
+  provides a NATS server: it doesn't). No other outside help.
 
 ## License
 

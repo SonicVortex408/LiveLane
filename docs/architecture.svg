@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8796A8"/>
+    </marker>
+    <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#FF4757"/>
+    </marker>
+  </defs>
+  <rect width="1600" height="900" fill="#090D13"/>
+
+  <!-- title -->
+  <text x="60" y="70" fill="#E8EEF6" font-size="34" font-weight="700">LiveLane: architecture</text>
+  <text x="60" y="104" fill="#8796A8" font-size="18">Geofences that move, learn and heal themselves · all detection runs on Condense · data is synthetic</text>
+
+  <!-- Condense boundary -->
+  <rect x="40" y="140" width="1040" height="700" rx="16" fill="#0E151E" stroke="#38BDF8" stroke-width="2" stroke-dasharray="10 8"/>
+  <text x="64" y="176" fill="#38BDF8" font-size="20" font-weight="700">CONDENSE · workspace SherlockCodes (4 apps, Python, Docker)</text>
+
+  <!-- simulator -->
+  <rect x="70" y="330" width="250" height="170" rx="12" fill="#192432" stroke="#FFB020" stroke-width="2"/>
+  <text x="90" y="366" fill="#FFB020" font-size="14" font-weight="700">INPUT CONNECTOR</text>
+  <text x="90" y="396" fill="#E8EEF6" font-size="22" font-weight="700">Vehicle simulator</text>
+  <text x="90" y="424" fill="#8796A8" font-size="15">53 synthetic vehicles on</text>
+  <text x="90" y="446" fill="#8796A8" font-size="15">WEH · Andheri Subway · EEH</text>
+  <text x="90" y="468" fill="#8796A8" font-size="15">SCENARIO = all | learn | …</text>
+  <text x="90" y="490" fill="#8796A8" font-size="15">~55 positions / s</text>
+
+  <!-- Kafka shared cluster -->
+  <rect x="380" y="200" width="300" height="600" rx="12" fill="#111923" stroke="#2c3d52" stroke-width="2"/>
+  <text x="400" y="234" fill="#E8EEF6" font-size="20" font-weight="700">Kafka (shared cluster)</text>
+  <text x="400" y="258" fill="#8796A8" font-size="14">SASL_PLAINTEXT · SCRAM-SHA-512</text>
+  <g font-size="15" fill="#E8EEF6">
+    <rect x="400" y="300" width="260" height="70" rx="8" fill="#192432"/>
+    <text x="414" y="330" font-weight="600">sherlock-codes_</text>
+    <text x="414" y="354" font-weight="600">vehicle-positions</text>
+    <rect x="400" y="470" width="260" height="56" rx="8" fill="#192432"/>
+    <text x="414" y="504" font-weight="600">sherlock-codes_zones</text>
+    <rect x="400" y="600" width="260" height="56" rx="8" fill="#192432"/>
+    <text x="414" y="634" font-weight="600">sherlock-codes_alerts</text>
+  </g>
+  <text x="400" y="700" fill="#8796A8" font-size="13">zones: bubble · hazard · learned</text>
+  <text x="400" y="720" fill="#8796A8" font-size="13">        created / updated / expired</text>
+  <text x="400" y="750" fill="#8796A8" font-size="13">alerts: AMBULANCE_APPROACH,</text>
+  <text x="400" y="770" fill="#8796A8" font-size="13">ROUTE_HAZARD, HAZARD_*, ZONE_LEARNED,</text>
+  <text x="400" y="790" fill="#8796A8" font-size="13">SUSPICIOUS_STOP</text>
+
+  <!-- engines -->
+  <g>
+    <rect x="760" y="220" width="290" height="140" rx="12" fill="#192432" stroke="#FFB020" stroke-width="2"/>
+    <text x="780" y="252" fill="#38BDF8" font-size="13" font-weight="700">TRANSFORM</text>
+    <text x="780" y="280" fill="#E8EEF6" font-size="20" font-weight="700">Hazard detector</text>
+    <text x="780" y="306" fill="#8796A8" font-size="14">3 vehicles brake hard (100 m)</text>
+    <text x="780" y="326" fill="#8796A8" font-size="14">→ zone · heals after 5 normal passes</text>
+    <text x="780" y="346" fill="#8796A8" font-size="14">warns vehicles heading into it</text>
+
+    <rect x="760" y="420" width="290" height="160" rx="12" fill="#192432" stroke="#38BDF8" stroke-width="2"/>
+    <text x="780" y="452" fill="#38BDF8" font-size="13" font-weight="700">TRANSFORM</text>
+    <text x="780" y="480" fill="#E8EEF6" font-size="20" font-weight="700">Bubble engine</text>
+    <text x="780" y="506" fill="#8796A8" font-size="14">500 m bubble around a siren-on</text>
+    <text x="780" y="526" fill="#8796A8" font-size="14">ambulance · warns cars ahead</text>
+    <text x="780" y="552" fill="#FF4757" font-size="14" font-weight="600">cross-link: reads hazard zones,</text>
+    <text x="780" y="572" fill="#FF4757" font-size="14" font-weight="600">flags hazards on its route</text>
+
+    <rect x="760" y="640" width="290" height="140" rx="12" fill="#192432" stroke="#A78BFA" stroke-width="2"/>
+    <text x="780" y="672" fill="#38BDF8" font-size="13" font-weight="700">TRANSFORM</text>
+    <text x="780" y="700" fill="#E8EEF6" font-size="20" font-weight="700">Stop learner</text>
+    <text x="780" y="726" fill="#8796A8" font-size="14">3 trucks stop 3+ min in one spot</text>
+    <text x="780" y="746" fill="#8796A8" font-size="14">→ learned zone · flags 10+ min</text>
+    <text x="780" y="766" fill="#8796A8" font-size="14">stops at unknown places</text>
+  </g>
+
+  <!-- arrows: simulator -> positions -->
+  <path d="M320 415 L398 335" stroke="#8796A8" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <!-- positions -> engines -->
+  <path d="M660 330 L758 290" stroke="#8796A8" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <path d="M660 340 L758 480" stroke="#8796A8" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <path d="M660 350 L758 690" stroke="#8796A8" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <!-- engines -> zones/alerts -->
+  <path d="M760 340 L662 495" stroke="#8796A8" stroke-width="2" fill="none" marker-end="url(#a)" stroke-dasharray="6 5"/>
+  <path d="M760 355 L662 620" stroke="#8796A8" stroke-width="2" fill="none" marker-end="url(#a)" stroke-dasharray="6 5"/>
+  <path d="M760 560 L662 630" stroke="#8796A8" stroke-width="2" fill="none" marker-end="url(#a)" stroke-dasharray="6 5"/>
+  <path d="M760 760 L662 640" stroke="#8796A8" stroke-width="2" fill="none" marker-end="url(#a)" stroke-dasharray="6 5"/>
+  <!-- cross-link: zones -> bubble -->
+  <path d="M662 505 L758 500" stroke="#FF4757" stroke-width="3" fill="none" marker-end="url(#ac)"/>
+
+  <!-- outside Condense -->
+  <text x="1120" y="176" fill="#8796A8" font-size="20" font-weight="700">OUTSIDE CONDENSE (display only)</text>
+  <rect x="1120" y="420" width="420" height="200" rx="12" fill="#192432" stroke="#35D07F" stroke-width="2"/>
+  <text x="1140" y="456" fill="#35D07F" font-size="13" font-weight="700">DASHBOARD (laptop / any host)</text>
+  <text x="1140" y="486" fill="#E8EEF6" font-size="20" font-weight="700">FastAPI + WebSocket</text>
+  <text x="1140" y="514" fill="#8796A8" font-size="15">consumes positions, zones, alerts</text>
+  <text x="1140" y="538" fill="#8796A8" font-size="15">→ browser: Leaflet map, KPIs, feed,</text>
+  <text x="1140" y="562" fill="#8796A8" font-size="15">  driver's-eye panel, speech (Web Speech)</text>
+  <text x="1140" y="596" fill="#8796A8" font-size="13">No detection here: it only displays engine output</text>
+  <path d="M662 362 L700 392 L1090 392 L1118 455" stroke="#35D07F" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <path d="M662 645 L700 612 L1090 612 L1118 590" stroke="#35D07F" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+  <text x="800" y="386" fill="#35D07F" font-size="13">positions + zones → dashboard</text>
+  <text x="860" y="606" fill="#35D07F" font-size="13">alerts → dashboard</text>
+
+  <rect x="1120" y="220" width="420" height="140" rx="12" fill="#111923" stroke="#2c3d52" stroke-width="2"/>
+  <text x="1140" y="254" fill="#E8EEF6" font-size="18" font-weight="700">External services (free, no keys)</text>
+  <text x="1140" y="284" fill="#8796A8" font-size="15">• Map tiles: Esri Dark Gray / World Imagery, OSM</text>
+  <text x="1140" y="308" fill="#8796A8" font-size="15">• Road geometry: OSRM on OpenStreetMap,</text>
+  <text x="1140" y="330" fill="#8796A8" font-size="15">  traced once (tools/trace_routes.py)</text>
+  <path d="M1330 360 L1330 418" stroke="#8796A8" stroke-width="2" fill="none" marker-end="url(#a)" stroke-dasharray="6 5"/>
+
+  <rect x="1120" y="680" width="420" height="120" rx="12" fill="#111923" stroke="#2c3d52" stroke-width="2"/>
+  <text x="1140" y="714" fill="#E8EEF6" font-size="18" font-weight="700">Users</text>
+  <text x="1140" y="742" fill="#8796A8" font-size="15">Drivers (alerts) · control room (live map)</text>
+  <text x="1140" y="766" fill="#8796A8" font-size="15">emergency services (route hazards)</text>
+  <path d="M1330 620 L1330 678" stroke="#8796A8" stroke-width="2" fill="none" marker-end="url(#a)"/>
+
+  <text x="60" y="878" fill="#5d6b7d" font-size="14">Solid arrows: data flow · dashed: engines publish zones/alerts · red: the cross-link (bubble engine reads the hazard detector's zones) · event time (ts) drives every window</text>
+</svg>
