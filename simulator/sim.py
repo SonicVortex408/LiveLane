@@ -157,20 +157,21 @@ class Scenario:
                 vtype, spd = (("bus", 28) if i % 4 == 0 else ("bike", 34) if i % 3 == 0
                               else ("car", 30))
                 code = {"bus": "BEST", "bike": "BK", "car": "CX"}[vtype]
-                self.fleet.append(Vehicle(f"MH02-{code}-{r.randint(1000, 9999)}",
+                state = "MH01" if vtype == "bus" else "MH02"
+                self.fleet.append(Vehicle(f"{state}-{code}-{r.randint(1000, 9999)}",
                                           vtype, "andheri_subway", spd, i * 2 * L / 12))
         if name in ("ambulance", "monsoon", "all"):
             if name != "ambulance":
                 self.hazard_names.append("weh_vileparle")
             L = Path(ROUTES["weh"]).L
-            n = 28
+            n = 36
             for i in range(n):
                 vtype, spd, code = (("truck", 38, "TR") if i % 5 == 0 else
                                     ("bus", 34, "BEST") if i % 7 == 3 else ("car", 40, "CX"))
-                state = "MH43" if vtype == "truck" else "MH02" if i % 2 else "MH03"
+                state = ("MH04" if i % 2 else "MH43") if vtype == "truck" else "MH01" if vtype == "bus" else "MH02"
                 self.fleet.append(Vehicle(f"{state}-{code}-{r.randint(1000, 9999)}",
                                           vtype, "weh", spd, 250 + i * 2 * L / n))
-            self.ambulance = Vehicle("MH02-AMB-108", "ambulance", "weh_amb", 70, 0,
+            self.ambulance = Vehicle("MH01-AMB-108", "ambulance", "weh_amb", 70, 0,
                                      siren=False, one_way=True)
             self.ambulance.active = False
             self.fleet.append(self.ambulance)
@@ -179,7 +180,7 @@ class Scenario:
             stops = sorted({q for pt in EEH_STOPS.values()
                             for q in path.both_ways(path.project(*pt))})
             for i in range(7):
-                v = Vehicle(f"MH43-TR-{r.randint(1000, 9999)}", "truck", "eeh", 40,
+                v = Vehicle(f"{'MH04' if i % 2 else 'MH43'}-TR-{r.randint(1000, 9999)}", "truck", "eeh", 40,
                             i * 2 * path.L / 7)
                 v.stops, v.stop_minutes = stops, 5
                 self.fleet.append(v)

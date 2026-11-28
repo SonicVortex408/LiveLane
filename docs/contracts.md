@@ -6,7 +6,7 @@ All messages are JSON objects. Times are epoch milliseconds. `ts` is **simulatio
 ## Position → `sherlock-codes_vehicle-positions` (key: `vehicle_id`)
 
 ```json
-{"vehicle_id": "MH02-AMB-108", "type": "ambulance", "ts": 1764300015000,
+{"vehicle_id": "MH01-AMB-108", "type": "ambulance", "ts": 1764300015000,
  "lat": 19.0712, "lon": 72.8526, "speed_kmph": 68.4, "heading_deg": 13.2,
  "accel_ms2": 0.4, "ignition": true, "siren": true, "route": "weh_amb",
  "sent_at": 1764300015012}
@@ -29,11 +29,11 @@ All messages are JSON objects. Times are epoch milliseconds. `ts` is **simulatio
 
 ```json
 {"alert_id": "a1b2c3d4e5f6", "kind": "AMBULANCE_APPROACH", "severity": "critical",
- "vehicle_id": "MH03-CX-7851", "zone_id": "bub-MH02-AMB-108",
+ "vehicle_id": "MH03-CX-7851", "zone_id": "bub-MH01-AMB-108",
  "lat": 19.0731, "lon": 72.8530, "message": "Ambulance 256 m behind - move left",
  "ts": 1764300050000, "trigger_ts": 1764300050000,
  "trigger_sent_at": 1764300050004, "processed_at": 1764300050391,
- "ambulance_id": "MH02-AMB-108", "distance_m": 256, "target_bearing": 193.0}
+ "ambulance_id": "MH01-AMB-108", "distance_m": 256, "target_bearing": 193.0}
 ```
 `target_bearing` (where present) is the bearing from the vehicle to the thing it is warned about.
 The driver panel turns it into an arrow.

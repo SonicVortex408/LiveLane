@@ -67,7 +67,7 @@ def main():
                 why = "no route" if not leg else f"detour {road:.0f} m vs {straight:.0f} m"
                 print(f"   leg {i}: {why} -> kept straight line (move waypoint {i + 1}?)")
             time.sleep(1)          # be polite to the free public server
-        out[name] = pts
+        out[name] = {"waypoints": [list(w) for w in wps], "points": pts}
         print(f"   -> {len(pts)} points")
     with open(TRACED_FILE, "w") as f:
         json.dump(out, f, separators=(",", ":"))

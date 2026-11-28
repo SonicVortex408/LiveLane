@@ -2,7 +2,7 @@
 "use strict";
 
 const map = L.map("map", { zoomControl: true, preferCanvas: false })
-  .fitBounds([[19.03, 72.83], [19.18, 72.96]]);
+  .setView([19.105, 72.858], 13);     // western suburbs around Andheri; the EEH is a short pan east
 // Standard OpenStreetMap tiles (free, no key); darkened with CSS (.leaflet-tile-pane).
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
