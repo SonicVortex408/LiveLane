@@ -154,12 +154,14 @@ the demo.
 
 Nothing in the dashboard detects anything. It only displays what the engines publish.
 
-## Deploying on Condense
+## Running on Condense
 
-Step by step in [docs/condense-setup.md](docs/condense-setup.md). In short: connect the Kafka broker
-and this GitHub repo, then create one application per folder (simulator = input connector, engines =
-transforms). Set `KAFKA_BOOTSTRAP`, `KAFKA_USERNAME` and `KAFKA_PASSWORD` (secret) in the ENVs panel.
-Build, publish, deploy, and delete the draft.
+The whole pipeline runs on Condense as four apps in the `SherlockCodes` workspace: the **LiveLane Simulator**
+(Input Connector) and three Transforms: **Hazard Detector**, **Bubble Engine** and **Stop Learner**.
+Only the dashboard runs elsewhere, because it only displays results. With everything inside Condense,
+detection latency (triggering position → engine alert) is about **10 ms**.
+
+Step-by-step deployment, variables and scenario switching: [docs/condense-setup.md](docs/condense-setup.md).
 
 ## Thresholds
 

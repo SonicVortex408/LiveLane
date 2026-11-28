@@ -47,7 +47,7 @@ class State:
         self.seen_alerts = deque(maxlen=2000)
         self.counts = Counter()
         self.warned = set()
-        self.latencies = deque(maxlen=200)
+        self.latencies = deque(maxlen=50)      # rolling window: the KPI reflects the pipeline now
 
     def apply(self, topic, d):
         """Update state; return False for duplicates that should not be sent."""
@@ -86,7 +86,7 @@ class State:
             stats = {"warned": len(self.warned), "alerts": self.counts["alerts"],
                      "hazards": self.counts["zones_hazard"],
                      "learned": self.counts["zones_learned"],
-                     "lat_sum": sum(lat), "lat_n": len(lat)}
+                     "lat_sum": sum(lat), "lat_n": len(lat), "latencies": lat}
             return {"vehicles": list(fresh.values()), "zones": list(self.zones.values()),
                     "stats": stats, "warned_ids": sorted(self.warned),
                     "alerts": list(self.alerts)[:60][::-1],

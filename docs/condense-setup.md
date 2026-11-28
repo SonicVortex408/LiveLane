@@ -1,42 +1,50 @@
 # Deploying LiveLane on Condense
 
-Some screens may differ from what is written here. If a step doesn't match, take a screenshot
-(with the password hidden) and ask.
+This is how the four apps were deployed (Condense Core v3.0.0, Nov 2026). Each app is built from one
+folder of this repo, and each app connects to Kafka itself using three environment variables.
 
-## Once
+| App | Folder | Publish as | Title | Docker image : version |
+|---|---|---|---|---|
+| `livelane-simulator` | `simulator/` | Input Connector | LiveLane Simulator | `livelane-simulator:1.0.0` |
+| `livelane-hazard` | `hazard_detector/` | Transform | LiveLane Hazard Detector | `livelane-hazard:1.0.0` |
+| `livelane-bubble` | `bubble_engine/` | Transform | LiveLane Bubble Engine | `livelane-bubble:1.0.0` |
+| `livelane-learner` | `stop_learner/` | Transform | LiveLane Stop Learner | `livelane-learner:1.0.0` |
 
-1. **Kafka portal** (kafka-sandbox.condense.io → Hackathon → Topics): create the 4 topics
-   (`sherlock-codes_vehicle-positions` with 3 partitions, the other three with 1; replication 2;
-   retention 1 day). Smoke test: Messaging → Publish a position, then Live subscription with
-   consumer group **`sherlock-codes_console`** (not the pre-filled `console-…`).
-2. **Condense console** (console.condense.io): connect the broker. Use Condense Kafka / Apache Kafka,
-   bootstrap `20.219.168.118:9093`, `SASL_PLAINTEXT`, `SCRAM-SHA-512`, user `sherlock-codes`.
-3. Connect GitHub and authorise this repo.
+## Per app
 
-## Per app (hazard → bubble → learner → simulator)
+1. **Applications → Create Application:** the name from the table, language Python. This opens the browser IDE.
+2. **Terminal in the IDE** (☰ → Terminal → New Terminal), from `/home/condense/workspace`:
+   ```bash
+   GIT_ASKPASS= git -c credential.helper= clone --depth 1 https://github.com/SonicVortex408/LiveLane.git /tmp/livelane
+   cp -r /tmp/livelane/<folder>/. .
+   ls      # Dockerfile, main.py, kafka_util.py, geo.py, requirements.txt, wheels/ ...
+   ```
+3. **Add Variables:**
 
-| App name | Folder | Publish type | Extra ENVs |
-|---|---|---|---|
-| `livelane-hazard` | `hazard_detector/` | Transform | – |
-| `livelane-bubble` | `bubble_engine/` | Transform | – |
-| `livelane-learner` | `stop_learner/` | Transform | – |
-| `livelane-simulator` | `simulator/` | Input connector | `SCENARIO=all` (or `learn` + `SPEED_UP=60`) |
+   | Name | Type | Default |
+   |---|---|---|
+   | `KAFKA_BOOTSTRAP` | String | `20.219.168.118:9093` |
+   | `KAFKA_USERNAME` | String | `sherlock-codes` |
+   | `KAFKA_PASSWORD` | **Password** | *(empty: entered at deploy time)* |
+   | `SCENARIO` *(simulator only)* | String | `all` |
 
-For each one:
-1. Applications → Create Application → this repo, branch `main`, folder as above, version `v1.0.0`.
-2. ENVs panel: `KAFKA_BOOTSTRAP`, `KAFKA_USERNAME`, `KAFKA_PASSWORD` (**secret**).
-3. Build, then read the log. Publish. Deploy onto the pipeline.
-4. Open the block's logs and look for `consuming [...] as sherlock-codes_...`.
-5. **Delete the draft** (max 5 drafts; idle drafts are deleted after 3 h).
-6. Check the output in the Kafka portal under Messaging → Live subscription on `sherlock-codes_alerts`.
+4. **Publish Application:** image name and version `1.0.0` from the table, "Publish as" from the table.
+   The build installs Python packages from the bundled `wheels/` folder, because the build server
+   could not reach PyPI reliably.
+5. **Deploy:** enter the Title and the Kafka password, then click Deploy Application. The block appears on the pipeline.
+6. **Logs:** set the line count, then click ▶. Engines print `consuming [...] as sherlock-codes_<engine>`, then their `ALERT ...` lines;
+   the simulator prints `sent N positions`.
 
-If the console can't build from a subfolder, split the apps into small repos (one folder each). The
-code doesn't change.
+Run **one instance** of each engine (state is in memory) and **one simulator**. Stop any laptop copy
+first: two copies in the same consumer group would split the vehicles between them.
 
-Optional **Split** (no-code): input `sherlock-codes_alerts`, rule `severity` string equals
-`critical` → `sherlock-codes_alerts-critical`. The dashboard de-duplicates by `alert_id`.
+## Switching scenario
 
-Code change: push → rebuild → publish `v1.0.1` → switch the deployed app to the new version.
+The `learn` scenario runs a 60× clock, so it must not run at the same time as `all`. To record it:
+edit the simulator's `SCENARIO` to `learn` and redeploy, record, then set it back to `all` and
+restart the three engines.
 
-Only run **one instance** of each engine (state is in memory) and **one simulator** at a time
-(don't run the laptop and Condense copies together).
+## Changing code
+
+Push to GitHub → in the app's IDE re-run the clone and copy → Publish a new version (`1.0.1`) →
+switch the deployed block to it.
