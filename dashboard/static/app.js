@@ -320,10 +320,10 @@ function onZone(d, live) {
       gsap.to(o, { r: d.radius_m, duration: d.kind === "bubble" ? 0.6 : 1.1, ease: "expo.out", onUpdate: () => circle.setRadius(o.r) });
       if (pin && pin.getElement()) gsap.from(pin.getElement().firstChild, { scale: 0, duration: 0.6, ease: "back.out(3)", delay: 0.2 });
       if (d.kind !== "bubble") radar(d.lat, d.lon, d.kind);
-      if (d.kind === "hazard") { stats.hazards++; refreshKpis("hazards"); }
-      if (d.kind === "learned") { stats.learned++; refreshKpis("learned"); }
       if (d.kind === "bubble") banner("accent", "Moving geofence", `${d.vehicle_id} siren on · 500 m bubble active`, null);
     }
+    if (live && d.kind === "hazard") { stats.hazards++; refreshKpis("hazards"); }    // first sight of a zone counts once
+    if (live && d.kind === "learned") { stats.learned++; refreshKpis("learned"); }
     lifeUpsert(d, live, born ? "created" : "active");
   } else {
     z.data = d;
