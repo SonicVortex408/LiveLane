@@ -33,7 +33,8 @@ button:hover { border-color: var(--bubble); }
 main { display: grid; grid-template-columns: 1fr 380px; flex: 1; min-height: 0; }
 #map { height: 100%; background: #0b0f14; }
 /* dark theme for the light OSM tiles */
-.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.5); }
+.osm-dark { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.95) saturate(.35); }
+.leaflet-control-layers { background: var(--panel) !important; color: var(--text); border: 1px solid var(--line) !important; }
 aside { border-left: 1px solid var(--line); background: var(--panel); display: grid;
   grid-template-rows: 3fr 2fr; min-height: 0; }
 section { display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--line); }
@@ -66,17 +67,20 @@ li .meta { display: flex; justify-content: space-between; color: var(--muted); f
 .vd { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
 .vd.amb { background: var(--critical); } .vd.warned { background: var(--warned); }
 
-/* vehicle markers */
-.veh { width: 18px; height: 18px; display: grid; place-items: center; }
-.veh .a { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent;
-  border-bottom: 12px solid #9fb0c3; filter: drop-shadow(0 0 2px #000); transition: border-color .3s; }
-.veh.truck .a { border-bottom-color: #c9a26b; } .veh.bus .a { border-bottom-color: #4fd1c5; }
-.veh.bike .a { border-bottom-color: #d1d5db; border-left-width: 3px; border-right-width: 3px; }
-.veh.ambulance .a { border-bottom-color: var(--critical); border-left-width: 7px; border-right-width: 7px; border-bottom-width: 16px; }
-.veh.ambulance.siren { animation: siren .6s steps(2) infinite; }
-@keyframes siren { 50% { filter: drop-shadow(0 0 6px var(--bubble)); } }
-.veh.lit .a { border-bottom-color: var(--warned); filter: drop-shadow(0 0 6px var(--warned)); }
-.veh.sel { outline: 2px solid #fff; border-radius: 50%; }
+/* vehicle markers: navigation-style arrows */
+.veh { position: relative; width: 100%; height: 100%; }
+.veh .a { position: absolute; inset: 0; will-change: transform; }
+.veh .a svg { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.veh .a path { fill: #c9d4e3; stroke: #0d1117; stroke-width: 1.6; stroke-linejoin: round; transition: fill .3s; }
+.veh.truck .a path { fill: #e0b36a; } .veh.bus .a path { fill: #4fd1c5; } .veh.bike .a path { fill: #f1f5f9; }
+.veh.ambulance .a path { fill: #ff4d4f; stroke: #fff; stroke-width: 1.4; }
+.veh .halo { position: absolute; inset: -40%; border-radius: 50%; opacity: 0; pointer-events: none; }
+.veh.ambulance.siren .halo { opacity: 1; animation: siren 1.2s ease-out infinite;
+  background: radial-gradient(circle, rgba(59,158,255,.55), rgba(255,77,79,0) 70%); }
+@keyframes siren { 0% { transform: scale(.5); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+.veh.lit .a path { fill: var(--warned); }
+.veh.lit .halo { opacity: 1; background: radial-gradient(circle, rgba(245,166,35,.45), rgba(245,166,35,0) 70%); }
+.veh.sel .halo { opacity: 1; box-shadow: 0 0 0 2px #fff; background: none; inset: -25%; }
 .zone-label { background: rgba(13,17,23,.85); color: var(--text); border: 1px solid var(--line);
   border-radius: 6px; padding: 2px 6px; font-size: 11px; white-space: nowrap; }
 .leaflet-tooltip.zone-label:before { display: none; }

@@ -3,11 +3,30 @@
 
 const map = L.map("map", { zoomControl: true, preferCanvas: false })
   .setView([19.105, 72.858], 13);     // western suburbs around Andheri; the EEH is a short pan east
-// Standard OpenStreetMap tiles (free, no key); darkened with CSS (.leaflet-tile-pane).
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-}).addTo(map);
+// Basemaps: all free and keyless. Esri Dark Gray by default; falls back to darkened OSM if Esri fails.
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const esriAttr = 'Tiles &copy; <a href="https://www.esri.com">Esri</a> | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const darkBase = L.layerGroup([
+  L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: esriAttr }),
+  L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }),
+]);
+const satellite = L.layerGroup([
+  L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19,
+    attribution: 'Imagery &copy; <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics' }),
+  L.tileLayer(ESRI + "Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, opacity: 0.6 }),
+]);
+const osmDark = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, className: "osm-dark",
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
+const bases = { "Dark": darkBase, "Satellite": satellite, "Streets (OSM)": osmDark };
+let baseName = "Dark";
+try { baseName = localStorage.getItem("livelane-base") || "Dark"; } catch (e) { /* storage blocked */ }
+(bases[baseName] || darkBase).addTo(map);
+L.control.layers(bases, null, { position: "topright" }).addTo(map);
+map.on("baselayerchange", (e) => { try { localStorage.setItem("livelane-base", e.name); } catch (er) { /* ignore */ } });
+let esriErrors = 0;          // if Esri is unreachable, switch to OSM automatically
+darkBase.eachLayer((l) => l.on("tileerror", () => {
+  if (++esriErrors === 6 && map.hasLayer(darkBase)) { map.removeLayer(darkBase); osmDark.addTo(map); }
+}));
 
 const COLOR = { bubble: "#3b9eff", hazard: "#ff4d4f", learned: "#a78bfa" };
 const KIND_LABEL = {
@@ -38,28 +57,52 @@ function refreshCounters() {
 }
 
 // ---------- vehicles ----------
+const ARROW = '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 2 L20 21 L12 16.5 L4 21 Z"/></svg>';
 function vehicleIcon(d) {
-  return L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9],
-    html: `<div class="veh ${esc(d.type)}"><div class="a"></div></div>` });
+  const size = { ambulance: 30, truck: 24, bus: 24, car: 20, bike: 16 }[d.type] || 20;
+  return L.divIcon({ className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+    html: `<div class="veh ${esc(d.type)}"><div class="halo"></div><div class="a">${ARROW}</div></div>` });
 }
 function onPosition(d) {
   let v = vehicles[d.vehicle_id];
+  const now = performance.now();
   if (!v) {
     const marker = L.marker([d.lat, d.lon], { icon: vehicleIcon(d), zIndexOffset: d.type === "ambulance" ? 1000 : 0 })
       .addTo(map).on("click", () => openDriver(d.vehicle_id));
-    marker.bindTooltip("", { direction: "top", offset: [0, -8] });
-    v = vehicles[d.vehicle_id] = { marker, litUntil: 0 };
+    marker.bindTooltip("", { direction: "top", offset: [0, -10] });
+    v = vehicles[d.vehicle_id] = { marker, litUntil: 0, from: [d.lat, d.lon], to: [d.lat, d.lon],
+      hFrom: d.heading_deg || 0, hTo: d.heading_deg || 0, t0: now, dur: 1, last: now };
+  } else {
+    // glide from wherever the marker is now to the new position over ~one update interval
+    const cur = v.marker.getLatLng();
+    v.from = [cur.lat, cur.lng]; v.to = [d.lat, d.lon];
+    v.hFrom = v.hCur ?? v.hTo; v.hTo = d.heading_deg || 0;
+    v.dur = Math.min(1500, Math.max(250, now - v.last)); v.t0 = now; v.last = now;
+    if (map.distance(v.from, v.to) > 400) v.from = v.to;   // big jump (restart): don't slide across the city
   }
   v.data = d; v.seen = Date.now();
-  v.marker.setLatLng([d.lat, d.lon]);
   v.marker.setTooltipContent(`<b>${esc(d.vehicle_id)}</b> · ${esc(d.type)} · ${Math.round(d.speed_kmph)} km/h`);
   paintVehicle(v);
   if (selected === d.vehicle_id) renderDriver();
 }
+function animate(now) {
+  for (const v of Object.values(vehicles)) {
+    const f = Math.min(1, (now - v.t0) / v.dur);
+    if (f >= 1 && v.done) continue;
+    v.done = f >= 1;
+    v.marker.setLatLng([v.from[0] + (v.to[0] - v.from[0]) * f, v.from[1] + (v.to[1] - v.from[1]) * f]);
+    const dh = ((v.hTo - v.hFrom + 540) % 360) - 180;        // shortest turn
+    v.hCur = v.hFrom + dh * f;
+    const el = v.el || (v.el = v.marker.getElement()?.querySelector(".a"));
+    if (el) el.style.transform = `rotate(${v.hCur}deg)`;
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
 function paintVehicle(v) {
   const el = v.marker.getElement()?.querySelector(".veh");
   if (!el) return;
-  el.style.transform = `rotate(${v.data.heading_deg || 0}deg)`;
+  v.done = false;
   el.classList.toggle("siren", !!v.data.siren);
   el.classList.toggle("lit", Date.now() < v.litUntil);
   el.classList.toggle("sel", selected === v.data.vehicle_id);
