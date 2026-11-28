@@ -161,6 +161,25 @@ async def start():
     threading.Thread(target=target, args=args, daemon=True).start()
 
 
+ROUTE_NAMES = {"weh": "Western Express Highway", "weh_amb": "WEH ambulance corridor",
+               "andheri_subway": "Andheri Subway road", "eeh": "Eastern Express Highway"}
+
+
+@app.get("/api/routes")
+async def api_routes():
+    """Road geometry the simulator drives on (display only: route highlighting on the map)."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "sim_routes", os.path.join(HERE, "..", "simulator", "routes.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return {k: {"name": ROUTE_NAMES.get(k, k), "points": v} for k, v in mod.ROUTES.items()}
+    except Exception as ex:  # noqa: BLE001 - dashboard deployed without the simulator folder
+        print("routes unavailable:", ex, flush=True)
+        return {}
+
+
 @app.get("/api/info")
 async def info():
     return {"offline": OFFLINE or None, "prefix": PREFIX}

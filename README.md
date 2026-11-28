@@ -74,7 +74,7 @@ simulator/         main.py (Kafka loop) · sim.py (scenarios) · routes.py (Mumb
 hazard_detector/   main.py · hazard.py   (pure logic, unit-tested)
 bubble_engine/     main.py · bubble.py
 stop_learner/      main.py · learner.py
-dashboard/         app.py · static/ (index.html, app.js, style.css, vendored Leaflet)
+dashboard/         app.py · static/ (index.html, app.js, style.css, vendored Leaflet + GSAP)
 tools/             offline.py (whole pipeline in-memory) · sync_common.py
 tests/             test_pipeline.py
 docs/              contracts.md · condense-setup.md · demo-script.md
@@ -137,6 +137,23 @@ To preview the UI with no Kafka at all: `LIVELANE_OFFLINE=monsoon uvicorn app:ap
 `$env:LIVELANE_OFFLINE="monsoon"`). The page then shows an *offline preview* banner. Don't use it for
 the demo.
 
+## The command centre (dashboard)
+
+`http://localhost:8000` shows, all from the Kafka topics:
+
+- **Header:** stream status, network health (messages/s and simulator→screen lag), IST clock, voice toggle.
+- **KPIs:** vehicles warned, hazards auto-detected, zones learned, average detection latency, vehicles live.
+- **Map:** vehicles glide between updates; ambulance bubbles ride with the ambulance; hazard and learned zones
+  with pins; the road network; layer toggles; Dark / Satellite / Streets basemaps.
+- **Intelligence feed:** every alert with severity, vehicle, time and processing latency, filterable.
+- **Zone lifecycle:** created → updated → healed / expired, with active zones above history.
+- **Driver's-eye panel** (click any vehicle): plate, speed, heading, route, upcoming hazard with live distance,
+  active warnings, and an emergency state for ambulances. Voice reads the warnings once each.
+- **Signature moment:** when the bubble engine raises `AMBULANCE_ROUTE_HAZARD`, the map highlights the hazard, draws
+  the ambulance's route to it, shows the reported distance and latency, opens the ambulance's panel and speaks the warning.
+
+Nothing in the dashboard detects anything. It only displays what the engines publish.
+
 ## Deploying on Condense
 
 Step by step in [docs/condense-setup.md](docs/condense-setup.md). In short: connect the Kafka broker
@@ -163,7 +180,7 @@ Build, publish, deploy, and delete the draft.
 ## Declarations
 
 - **AI tools:** Claude (Anthropic) helped write the code, the dashboard and this README. Every line was reviewed and is owned by the team. *(Add Vapr here if used.)*
-- **Libraries:** [confluent-kafka](https://github.com/confluentinc/confluent-kafka-python) (Apache 2.0), [FastAPI](https://fastapi.tiangolo.com) (MIT), [Uvicorn](https://www.uvicorn.org) (BSD-3), [python-dotenv](https://github.com/theskumar/python-dotenv) (BSD-3), [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, vendored in `dashboard/static/vendor/leaflet`), pytest (MIT).
+- **Libraries:** [confluent-kafka](https://github.com/confluentinc/confluent-kafka-python) (Apache 2.0), [FastAPI](https://fastapi.tiangolo.com) (MIT), [Uvicorn](https://www.uvicorn.org) (BSD-3), [python-dotenv](https://github.com/theskumar/python-dotenv) (BSD-3), [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, vendored in `dashboard/static/vendor/leaflet`), [GSAP](https://gsap.com) 3.13 (GSAP Standard "no charge" license, vendored in `dashboard/static/vendor/gsap`) for UI motion, pytest (MIT).
 - **Road geometry:** traced once with the public [OSRM](https://project-osrm.org) demo router (BSD-2) on OpenStreetMap data (`tools/trace_routes.py`).
 - **Map data and tiles:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Basemaps: Esri World Dark Gray Canvas and World Imagery (© Esri, Maxar, Earthstar Geographics; keyless public tile services, attribution shown on the map), with the standard OSM tiles as a fallback. Fonts: Inter and JetBrains Mono (OFL) from Google Fonts.
 - **Data:** synthetic only. No real people's locations.
