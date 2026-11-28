@@ -340,7 +340,7 @@ function lifeUpsert(d, live, how) {
   if (!row) {
     const li = document.createElement("li");
     li.className = `lz-row ${d.kind} active`;
-    li.innerHTML = `<span class="node"></span><span class="ztitle"></span><span class="status active">${how === "created" ? "created" : "active"}</span><span class="zsub"></span>`;
+    li.innerHTML = `<span class="node"></span><span class="ztitle"></span><span class="status active">${how === "created" && live ? "created" : "active"}</span><span class="zsub"></span>`;
     li.addEventListener("click", () => map.flyTo([d.lat, d.lon], Math.max(map.getZoom(), 15), { duration: 0.9 }));
     const firstHist = document.querySelector("#life .historical");
     $("life").insertBefore(li, firstHist);
