@@ -106,7 +106,8 @@ const byVehicle = {};     // id -> recent alerts (newest first)
 const hazardFor = {};     // id -> latest HAZARD_AHEAD / AMBULANCE_ROUTE_HAZARD alert for that vehicle
 const cleared = {};       // ambulance id -> Set of vehicles warned to make way
 const routes = {};        // name -> {name, points}
-const stats = { warned: new Set(), hazards: 0, learned: 0, latSum: 0, latN: 0, alerts: 0 };
+const LAT_WINDOW = 50;      // average over the most recent alerts, so the KPI shows the pipeline as it is now
+const stats = { warned: new Set(), hazards: 0, learned: 0, lats: [], alerts: 0 };
 let selected = null, voiceOn = false, revealed = false, offline = null;
 
 /* ================================================================== header: clock, network */
@@ -152,7 +153,7 @@ function setKpi(name, value, bump = false) {
 }
 function kpiValues() {
   return { warned: stats.warned.size, hazards: stats.hazards, learned: stats.learned,
-    latency: stats.latN ? stats.latSum / stats.latN : null, live: Object.keys(vehicles).length };
+    latency: stats.lats.length ? stats.lats.reduce((s, x) => s + x, 0) / stats.lats.length : null, live: Object.keys(vehicles).length };
 }
 function refreshKpis(bumpName) {
   const v = kpiValues();
@@ -423,7 +424,7 @@ document.querySelectorAll("#feed-filter button").forEach((b) => b.addEventListen
 function onAlert(a, live) {
   stats.alerts++;
   const lat = latencyOf(a);
-  if (lat !== null && lat >= 0 && lat < 60000) { stats.latSum += lat; stats.latN++; }
+  if (lat !== null && lat >= 0 && lat < 60000) { stats.lats.push(lat); if (stats.lats.length > LAT_WINDOW) stats.lats.shift(); }
   let bump = null;
   if (a.vehicle_id && (a.kind === "AMBULANCE_APPROACH" || a.kind === "HAZARD_AHEAD")) {
     if (!stats.warned.has(a.vehicle_id)) bump = "warned";
@@ -718,7 +719,7 @@ function applySnapshot(s, off) {
   s.alerts.forEach((a) => onAlert(a, false));
   const st = s.stats;
   stats.warned = new Set(s.warned_ids); stats.hazards = st.hazards; stats.learned = st.learned;
-  stats.latSum = st.lat_sum; stats.latN = st.lat_n; stats.alerts = st.alerts;
+  stats.lats = (st.latencies || []).slice(-LAT_WINDOW); stats.alerts = st.alerts;
   $("feed-empty").hidden = $("feed").children.length > 0;
   updateLifeMeta();
   if (revealed) refreshKpis(); else setTimeout(reveal, Math.max(0, 1900 - performance.now()));   // let the intro play
