@@ -10,7 +10,7 @@ with pauses for the demo.
   to `sherlock-codes_alerts`, group `sherlock-codes_console`).
 - Hide every password field (eye icon off). Close Discord/notifications. Voice on in the dashboard.
 - Record each scene as its own clip; join them afterwards (Clipchamp on Windows is free).
-- The cross-link fires about 3½ minutes into each 8-minute cycle: start recording scene 5 just before that.
+- The cross-link fires about 4 minutes into each 8-minute cycle: start recording scene 5 just before that.
 - Record the `learn` clip (scene 6) last: switch the simulator to `SCENARIO=learn`, record about 3 minutes, then switch back.
 
 ---
