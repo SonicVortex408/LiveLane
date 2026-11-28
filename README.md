@@ -121,7 +121,7 @@ cd dashboard; uvicorn app:app --port 8000     # open http://localhost:8000
 |---|---|---|
 | `waterlogging` | 12 vehicles shuttle through the Andheri Subway. It floods, they brake hard, a hazard zone is born, approaching vehicles are warned. After 5 min the water recedes, 5 vehicles pass normally and the zone heals. Repeats every 8 min. | 1× |
 | `ambulance` | `MH01-AMB-108` runs the WEH northbound, Bandra (Kalanagar) → Andheri, siren on, through 36 vehicles on the Bandra–Goregaon stretch. Cars ahead light up. Siren off on arrival. Repeats every 8 min. | 1× |
-| `monsoon` | Ambulance run plus waterlogging on the WEH at Vile Parle. Shows the **cross-link** alert about 3 min in. | 1× |
+| `monsoon` | Ambulance run plus waterlogging on the WEH at Vile Parle. Shows the **cross-link** alert about 4 min in. | 1× |
 | `learn` | 7 trucks (MH-04 / MH-43) run the EEH between Sion and the Mulund check naka, stopping 5 min at the Vikhroli depot, the Ghatkopar fuel pump and the check naka. Three zones are learned. Then one truck stops 25 min at Bhandup and gets flagged. | 60× |
 | `all` | `waterlogging` + `monsoon` together (default) | 1× |
 
