@@ -154,7 +154,7 @@ Build, publish, deploy, and delete the draft.
 
 - **AI tools:** Claude (Anthropic) helped write the code, the dashboard and this README. Every line was reviewed and is owned by the team. *(Add Vapr here if used.)*
 - **Libraries:** [confluent-kafka](https://github.com/confluentinc/confluent-kafka-python) (Apache 2.0), [FastAPI](https://fastapi.tiangolo.com) (MIT), [Uvicorn](https://www.uvicorn.org) (BSD-3), [python-dotenv](https://github.com/theskumar/python-dotenv) (BSD-3), [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, vendored in `dashboard/static/vendor/leaflet`), pytest (MIT).
-- **Map data:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), basemap tiles © [CARTO](https://carto.com/attributions). Fonts: Inter and JetBrains Mono (OFL) from Google Fonts.
+- **Map data and tiles:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), standard OSM tile server (darkened with CSS). Fonts: Inter and JetBrains Mono (OFL) from Google Fonts.
 - **Data:** synthetic only. No real people's locations.
 - **Outside help:** Configure 2026 mentors / Discord (add specifics if any).
 
