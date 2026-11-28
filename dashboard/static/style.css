@@ -15,9 +15,9 @@ header { display: flex; align-items: center; gap: 18px; padding: 10px 16px;
 .logo { font-size: 28px; color: var(--bubble); text-shadow: 0 0 12px var(--bubble); }
 h1 { margin: 0; font-size: 20px; letter-spacing: .5px; }
 .brand p { margin: 0; color: var(--muted); font-size: 12px; }
-.counters { display: flex; gap: 8px; flex: 1; flex-wrap: wrap; justify-content: center; }
+.counters { display: flex; gap: 8px; flex: 1; flex-wrap: nowrap; justify-content: center; min-width: 0; }
 .ctr { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
-  padding: 4px 12px; min-width: 96px; }
+  padding: 4px 10px; min-width: 0; }
 .ctr b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
 .ctr span { color: var(--muted); font-size: 10px; white-space: nowrap; text-transform: uppercase; letter-spacing: .4px; }
 .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
@@ -32,6 +32,8 @@ button:hover { border-color: var(--bubble); }
 @keyframes flash { 50% { opacity: .55; } }
 main { display: grid; grid-template-columns: 1fr 380px; flex: 1; min-height: 0; }
 #map { height: 100%; background: #0b0f14; }
+/* dark theme for the light OSM tiles */
+.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.5); }
 aside { border-left: 1px solid var(--line); background: var(--panel); display: grid;
   grid-template-rows: 3fr 2fr; min-height: 0; }
 section { display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--line); }
@@ -103,7 +105,9 @@ li .meta { display: flex; justify-content: space-between; color: var(--muted); f
 .leaflet-control-attribution { background: rgba(13,17,23,.8) !important; color: var(--muted) !important; }
 .leaflet-control-attribution a { color: var(--bubble) !important; }
 
+@media (max-width: 1250px) { .brand p { display: none; } .brand { min-width: 0; } }
 @media (max-width: 900px) {
+  .counters { flex-wrap: wrap; }
   body { display: block; height: auto; }
   main { grid-template-columns: 1fr; grid-template-rows: 60vh auto; }
   aside { border-left: 0; grid-template-rows: auto auto; }

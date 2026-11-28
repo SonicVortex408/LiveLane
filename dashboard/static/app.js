@@ -3,9 +3,10 @@
 
 const map = L.map("map", { zoomControl: true, preferCanvas: false })
   .fitBounds([[19.03, 72.83], [19.18, 72.96]]);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-  maxZoom: 19, subdomains: "abcd",
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+// Standard OpenStreetMap tiles (free, no key); darkened with CSS (.leaflet-tile-pane).
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
 
 const COLOR = { bubble: "#3b9eff", hazard: "#ff4d4f", learned: "#a78bfa" };
@@ -88,9 +89,10 @@ function onZone(d, live = true) {
         { permanent: true, direction: "top", className: "zone-label", offset: [0, -8] });
     }
     zones[d.zone_id] = { circle, data: d };
-    if (live && d.kind === "hazard") stats.hazards++;
-    if (live && d.kind === "learned") stats.learned++;
-    if (live && d.kind === "bubble") showBanner(`🚑 ${d.vehicle_id} siren on: moving geofence active`, "info");
+    const born = live && d.action === "created";
+    if (born && d.kind === "hazard") stats.hazards++;
+    if (born && d.kind === "learned") stats.learned++;
+    if (born && d.kind === "bubble") showBanner(`🚑 ${d.vehicle_id} siren on: moving geofence active`, "info");
   } else {
     z.data = d;
     z.circle.setLatLng([d.lat, d.lon]);
@@ -106,8 +108,14 @@ function fadeOut(layer) {
     if (o <= 0) { clearInterval(t); layer.remove(); }
   }, 80);
 }
+const listed = new Set();     // zones already shown in the lifecycle feed
 function addLifecycle(d) {
-  if (d.action === "updated") return;          // born and expired only; keeps the feed readable
+  // Show births and deaths. A zone first seen via "updated" (dashboard opened late) is shown once as "active".
+  if (d.action === "updated") {
+    if (listed.has(d.zone_id)) return;
+    d = { ...d, action: "active" };
+  }
+  if (d.action === "expired") listed.delete(d.zone_id); else listed.add(d.zone_id);
   const li = document.createElement("li");
   li.className = `${d.kind} ${d.action}`;
   const what = { bubble: "Ambulance bubble", hazard: "Hazard zone", learned: "Learned zone" }[d.kind] || d.kind;

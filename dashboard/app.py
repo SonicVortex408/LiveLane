@@ -59,7 +59,7 @@ class State:
                 if d.get("action") == "expired":
                     self.zones.pop(zid, None)
                 else:
-                    if zid not in self.zones and d.get("kind") != "bubble":
+                    if d.get("action") == "created" and d.get("kind") != "bubble":
                         self.counts["zones_" + d.get("kind", "")] += 1
                     self.zones[zid] = d
                 if d.get("kind") != "bubble" or d.get("action") != "updated":
