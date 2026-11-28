@@ -209,7 +209,13 @@ function connect() {
   ws.onopen = () => { $("conn").className = "dot"; $("conn-text").textContent = "live"; };
   ws.onclose = () => { $("conn").className = "dot off"; $("conn-text").textContent = "reconnecting…"; setTimeout(connect, 2000); };
   ws.onmessage = (ev) => {
-    const { topic, data, offline } = JSON.parse(ev.data);
+    const msg = JSON.parse(ev.data);
+    if (msg.topic === "batch") { msg.data.forEach(handle); return; }
+    handle(msg);
+  };
+}
+function handle({ topic, data, offline }) {
+  {
     if (topic === "snapshot") {
       $("offline").hidden = !offline;
       for (const z of Object.values(zones)) z.circle.remove();
@@ -228,6 +234,6 @@ function connect() {
     if (topic === "vehicle-positions") onPosition(data);
     else if (topic === "zones") onZone(data);
     else if (topic === "alerts") onAlert(data);
-  };
+  }
 }
 connect();

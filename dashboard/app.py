@@ -30,6 +30,10 @@ SHORT = {T_POS: "vehicle-positions", T_ZONES: "zones", T_ALERTS: "alerts",
 app = FastAPI(title="LiveLane dashboard")
 clients: set = set()
 loop = None
+FLUSH_EVERY = 0.25          # seconds: the browser gets at most 4 updates per second
+pending_lock = threading.Lock()
+pending_pos = {}            # vehicle_id -> latest position (older ones are dropped)
+pending_other = []          # zones and alerts, in order
 
 
 class State:
@@ -102,8 +106,26 @@ async def broadcast(msg):
 
 def publish(topic, data):
     data["received_at"] = now_ms()
-    if state.apply(topic, data) and loop is not None:
-        asyncio.run_coroutine_threadsafe(broadcast({"topic": topic, "data": data}), loop)
+    if not state.apply(topic, data):
+        return
+    with pending_lock:
+        if topic == "vehicle-positions":
+            pending_pos[data["vehicle_id"]] = data
+        else:
+            pending_other.append({"topic": topic, "data": data})
+            del pending_other[:-500]          # never let a backlog flood the browser
+
+
+async def flusher():
+    while True:
+        await asyncio.sleep(FLUSH_EVERY)
+        with pending_lock:
+            items = [{"topic": "vehicle-positions", "data": d} for d in pending_pos.values()]
+            items += pending_other
+            pending_pos.clear()
+            pending_other.clear()
+        if items and clients:
+            await broadcast({"topic": "batch", "data": items})
 
 
 def kafka_pump():
@@ -134,6 +156,7 @@ def offline_pump(scenario):
 async def start():
     global loop
     loop = asyncio.get_running_loop()
+    asyncio.create_task(flusher())
     target, args = (offline_pump, (OFFLINE,)) if OFFLINE else (kafka_pump, ())
     threading.Thread(target=target, args=args, daemon=True).start()
 
