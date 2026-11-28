@@ -153,6 +153,8 @@ The whole pipeline runs on Condense as four apps in the `SherlockCodes` workspac
 Only the dashboard runs elsewhere, because it only displays results. With everything inside Condense,
 detection latency (triggering position → engine alert) is about **10 ms**.
 
+![The LiveLane pipeline on Condense: simulator feeding three engines, all running](docs/screenshots/condense-pipeline.png)
+
 Step-by-step deployment, variables and scenario switching: [docs/condense-setup.md](docs/condense-setup.md).
 
 ## How LiveLane uses Condense
