@@ -7,9 +7,9 @@ The team leader submits the Google Form pinned in #announcements. Posting in Dis
 
 - [ ] 01 Team ID, team name (`sherlock-codes`), members, leader's contact
 - [ ] 02 Title (**LiveLane**), short description, target user, mobility problem
-- [ ] 03 Link to the Condense pipeline, or clear judge-access instructions (ask #condense-help how judges get access; never put passwords in the form)
+- [ ] 03 Condense pipeline: per the mentor (Discord, 28 Nov), judges use the pitch video, so no access setup is needed. Write "Shown in the demo video; workspace SherlockCodes"
 - [ ] 04 Architecture diagram: `docs/architecture.png` (link to it on GitHub)
-- [ ] 05 Demo video ≤ 5 min, on a link that opens without sign-in
+- [ ] 05 Demo video ≤ 5 min, on a link that opens without sign-in (script: `docs/pitch-script.md`)
 - [ ] 06 Public GitHub URL + the **full commit SHA** to judge (`git rev-parse HEAD` on `main`)
 - [ ] 07 README: setup, dependencies, config variables (no secret values), data generator, how to reproduce ✅
 - [ ] 08 Write-up: problem, solution, how Condense is used, tech stack, challenges, limitations, next steps (README sections) ✅
