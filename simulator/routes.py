@@ -16,14 +16,13 @@ WAYPOINTS = {
     # points near Vile Parle sat inside the airport and produced straight lines over the runway.)
     "weh": [
         (19.0600, 72.8510),   # Bandra - Kalanagar junction
-        (19.0867, 72.8561),   # WEH at Santacruz (on-road point from a previous trace)
-        (19.1170, 72.8559),   # Andheri (on-road point from a previous trace)
+        (19.1170, 72.8559),   # Andheri (the router follows the WEH past Santacruz and the airport)
         (19.1360, 72.8590),   # Jogeshwari (JVLR)
         (19.1650, 72.8610),   # Goregaon
     ],
     # Ambulance run: WEH northbound Bandra -> Andheri (hospital exit)
     "weh_amb": [
-        (19.0600, 72.8510), (19.0867, 72.8561), (19.1170, 72.8559),
+        (19.0600, 72.8510), (19.1170, 72.8559),
     ],
     # S.V. Road (Andheri West) -> Andheri Subway -> Andheri East
     "andheri_subway": [
