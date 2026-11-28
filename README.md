@@ -123,7 +123,7 @@ cd dashboard; uvicorn app:app --port 8000     # open http://localhost:8000
 | `ambulance` | `MH01-AMB-108` runs the WEH northbound, Bandra (Kalanagar) → Andheri, siren on, through 36 vehicles on the Bandra–Goregaon stretch. Cars ahead light up. Siren off on arrival. Repeats every 8 min. | 1× |
 | `monsoon` | Ambulance run plus waterlogging on the WEH at Vile Parle. Shows the **cross-link** alert about 4 min in. | 1× |
 | `learn` | The EEH truck fleet alone at **60× speed**, for a quick demo: three regular stops are learned in about 40 s, then one truck stops 25 min at Bhandup and gets flagged. | 60× |
-| `all` | **Everything at once, in real time** (default, what runs on Condense): `waterlogging` + `monsoon` plus 12 trucks on the EEH. The stop learner learns the fleet's three stops live within ~16 min, and from ~30 min a truck makes an unexplained 12-min stop at Chunabhatti, Kanjurmarg or Bhandup about every 30 min. | 1× |
+| `all` | **Everything at once, in real time** (default, what runs on Condense): `waterlogging` + `monsoon` plus EEH traffic: a 12-truck fleet and 18 cars, bikes and BEST buses (83 vehicles). The stop learner learns the fleet's three stops live within ~16 min, and from ~30 min a truck makes an unexplained 12-min stop at Chunabhatti, Kanjurmarg or Bhandup about every 30 min. | 1× |
 
 To preview the UI with no Kafka at all: `LIVELANE_OFFLINE=monsoon uvicorn app:app` (PowerShell:
 `$env:LIVELANE_OFFLINE="monsoon"`). The page then shows an *offline preview* banner. Don't use it for
@@ -159,7 +159,7 @@ Step-by-step deployment, variables and scenario switching: [docs/condense-setup.
 
 ## How LiveLane uses Condense
 
-- **Ingestion:** the vehicle simulator runs as a Condense **Input Connector** app and publishes ~65 positions per second.
+- **Ingestion:** the vehicle simulator runs as a Condense **Input Connector** app and publishes ~83 positions per second.
 - **Processing:** three Condense **Transform** apps (hazard detector, bubble engine, stop learner) consume the
   stream, keep per-vehicle state in event time, and publish zone lifecycle events and alerts.
 - **Composition:** engines never call each other. The bubble engine subscribes to the hazard detector's zones

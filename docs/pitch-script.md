@@ -31,7 +31,7 @@ with pauses for the demo.
 
 **Screen:** `docs/architecture.png` full screen. Point with the cursor as you go.
 
-> "**Ingestion:** a simulator drives 65 vehicles along real Mumbai roads and sends about 65 position events a
+> "**Ingestion:** a simulator drives 83 vehicles along real Mumbai roads and sends about 83 position events a
 > second into a Kafka topic. All vehicle data in this demo is simulated.
 >
 > **Transform:** three engines consume that stream. The *hazard detector* creates a zone when three vehicles brake

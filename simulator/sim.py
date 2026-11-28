@@ -196,6 +196,14 @@ class Scenario:
             spots = [EEH_ODD_STOP] if name == "learn" else list(EEH_ODD_STOPS.values())
             self.rogue_pos = sorted({q for pt in spots for q in path.both_ways(path.project(*pt))})
             self.next_odd = first_odd
+            if name != "learn":
+                # everyday EEH traffic: drives through, never makes the fleet's stops
+                for i in range(18):
+                    vtype, spd, code, state = (("bus", 36, "BEST", "MH01") if i % 6 == 0 else
+                                               ("bike", 42, "BK", "MH03") if i % 4 == 1 else
+                                               ("car", 48, "CX", "MH03"))
+                    self.fleet.append(Vehicle(f"{state}-{code}-{r.randint(1000, 9999)}", vtype, "eeh",
+                                              spd, 600 + i * 2 * path.L / 18))
         if not self.fleet:
             raise SystemExit(f"unknown scenario {name!r}")
         self.hazard_cache = {True: [hazard_point(h) for h in self.hazard_names], False: []}
