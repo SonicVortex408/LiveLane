@@ -1,7 +1,7 @@
 # LiveLane: pitch video script (≤ 5:00)
 
 The order follows the kickoff brief: problem and solution → backend (ingestion, transform, output) → hosted on
-Condense → frontend → why it should win. The spoken text is about 600 words, which fits 5 minutes at a calm pace
+Condense → frontend → why it should win. The spoken text is about 590 words, which fits 5 minutes at a calm pace
 with pauses for the demo.
 
 **Before recording**
@@ -20,55 +20,47 @@ with pauses for the demo.
 **Screen:** dashboard, Satellite view zoomed on the WEH near the airport, cars moving.
 
 > "Every monsoon in Mumbai, the same subways flood, potholes open up overnight on the Western Express Highway,
-> and ambulances lose minutes in traffic. Geofences, the virtual zones that trigger alerts for vehicles, are
-> drawn by hand and never change. Roads don't work like that.
+> and ambulances lose minutes in traffic. Yet geofences, the zones that trigger vehicle alerts, are drawn by hand
+> and never change.
 >
-> LiveLane is a real-time platform where the geofences are created by the live data itself. A bubble moves with
-> every ambulance. Hazard zones appear where vehicles brake hard, and heal when traffic flows again. And a truck
-> fleet's regular stops are learned automatically, so an unusual stop stands out. It's built for drivers,
-> city and fleet control rooms, and emergency services."
+> In LiveLane, the live data creates the geofences. A bubble moves with every ambulance, hazard zones appear
+> where vehicles brake hard and heal when traffic flows, and a fleet's regular stops are learned, so an unusual
+> stop stands out. It's for drivers, control rooms and emergency services."
 
 ## Scene 2: Backend (0:40–1:40)
 
 **Screen:** `docs/architecture.png` full screen. Point with the cursor as you go.
 
-> "Here's the backend. **Ingestion:** a simulator generates synthetic traffic, 53 vehicles on real Mumbai roads,
-> the Western Express Highway, the Andheri Subway and the Eastern Express Highway, about 55 position events a
-> second into the `vehicle-positions` Kafka topic. All vehicle data in this demo is simulated.
+> "**Ingestion:** a simulator drives 53 vehicles along real Mumbai roads and sends about 55 position events a
+> second into a Kafka topic. All vehicle data in this demo is simulated.
 >
-> **Transform:** three engines consume that stream. The *hazard detector* creates a zone when three different
-> vehicles brake hard within 100 metres in five minutes, warns vehicles heading into it, and heals the zone once
-> five vehicles pass normally. The *bubble engine* draws a 500-metre bubble around any ambulance with its siren on
-> and warns cars ahead of it going the same way. The *stop learner* learns where trucks regularly stop and flags
-> long stops anywhere else.
+> **Transform:** three engines consume that stream. The *hazard detector* creates a zone when three vehicles brake
+> hard within 100 metres, and heals it after five pass normally. The *bubble engine* puts a 500-metre bubble
+> around any ambulance with its siren on and warns cars ahead. The *stop learner* learns where trucks regularly
+> stop and flags long stops anywhere else.
 >
-> **Output:** every engine publishes to a `zones` topic and an `alerts` topic. The engines never call each other.
-> But the bubble engine also reads the zones topic, so when a hazard lies ahead of an ambulance, it warns the
-> control room. Everything uses event time, so it's deterministic and replayable. It's rule-based stream
-> processing, not AI, and every threshold is in the README."
+> **Output:** the engines publish to `zones` and `alerts` topics. They never call each other, but the bubble engine
+> also reads the hazard zones, so it can warn about a hazard ahead of an ambulance. It's rule-based stream
+> processing in event time, not AI."
 
 ## Scene 3: Hosted on Condense (1:40–2:15)
 
 **Screen:** Condense Pipelines canvas (4 green blocks) → click Hazard Detector → Logs → Bubble Engine logs
 (show `AMBULANCE_ROUTE_HAZARD`) → Kafka portal Messaging with alerts arriving.
 
-> "The whole pipeline runs on Condense. The simulator is an input connector app, and the three engines are
-> transform apps. Each one was built from our GitHub repo in Condense's IDE, published as a versioned Docker
-> image and deployed to this pipeline. They're linked through Kafka topics. Here the hazard detector is creating
-> zones, and here the bubble engine has just flagged a hazard on the ambulance's route, using the hazard
-> detector's output. And here are those alerts arriving live on the Kafka topic. From a position event to an
-> alert takes about ten milliseconds."
+> "The whole pipeline runs on Condense: the simulator as an input connector, the engines as transforms, each
+> built from our GitHub repo in Condense's IDE and deployed as a versioned image. They're linked through Kafka
+> topics. Here the hazard detector creates zones, here the bubble engine flags a hazard on the ambulance's route
+> from that output, and here the alerts arrive live on Kafka, about ten milliseconds after the triggering event."
 
 ## Scene 4: Frontend, waterlogging (2:15–2:55)
 
 **Screen:** dashboard. Zoom to the Andheri Subway. Wait for the hazard to appear (radar rings + banner), then
 click a car approaching it.
 
-> "This is the LiveLane command centre. It only displays what the Condense engines publish. Here at the Andheri
-> Subway, vehicles have started braking hard. Nobody drew this zone: the vehicles did. Detection took
-> [read the badge] milliseconds. Here's the driver's-eye view of a car approaching it: the warning, the direction
-> and the distance. When the water clears, five cars pass normally, and the zone heals by itself. You can see it in
-> the zone lifecycle."
+> "The command centre only displays what the engines publish. At the Andheri Subway, vehicles are braking hard.
+> Nobody drew this zone: the vehicles did. Here's the driver's-eye view of a car approaching it: warning,
+> direction, distance. When the water clears, the zone heals by itself."
 
 *(If healing isn't on camera, say: "When traffic flows again, the zone heals itself and it moves to history here.")*
 
@@ -97,11 +89,10 @@ cross-link fire (red route, distance tag, emergency panel, voice).
 
 **Screen:** dashboard overview with the KPI strip, or the canvas.
 
-> "Why LiveLane? Its geofences are created by the data itself: they move, heal and learn. It's truly real-time:
-> about ten milliseconds from event to alert, end to end on Condense. And it solves a real Mumbai problem for
-> drivers, control rooms and emergency services. To be clear about the limits: the data is simulated, alerts go to a
-> dashboard rather than real vehicles, and engine state lives in memory. Next, we'd connect real telematics, deliver
-> alerts to drivers, and archive zones through Condense connectors. Thank you."
+> "Why LiveLane? Geofences created by the data itself, which move, heal and learn. Truly real-time, about ten
+> milliseconds end to end on Condense. And a real Mumbai problem. The limits: the data is simulated, alerts go to a
+> dashboard rather than vehicles, and state lives in memory. Next: real telematics, alerts delivered to drivers,
+> and zone history through Condense connectors. Thank you."
 
 ---
 
