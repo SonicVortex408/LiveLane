@@ -269,3 +269,25 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 400px; 
 @media (prefers-reduced-motion: reduce) {
   .route-base, .veh.ambulance.siren .halo, .em-dot, .kpi.bump::after { animation: none !important; }
 }
+
+/* ---------- fit the driver panel at any display scaling ---------- */
+#driver { overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+#driver > * { min-width: 0; }
+.dp-gauges { gap: 10px; }
+.dp-speed { min-width: 0; white-space: nowrap; }
+.compass svg { width: 64px; height: 64px; }
+.dp-kv b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dph-main { min-width: 0; align-items: baseline; }
+.dph-main span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dph-main b { flex: none; white-space: nowrap; }
+.dph-sub, .dpw-meta, .dpw-msg, .dp-list li { overflow-wrap: anywhere; }
+.dp-warn .dpw-text { min-width: 0; flex: 1; }
+.dist-wrap { transform: translate(-50%, -210%); }
+
+/* dark scrollbars (Chrome / Edge on Windows) */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #3a4e66; }
+::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+* { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }

@@ -615,7 +615,7 @@ function renderDriver(flash) {
   } else {
     warn.className = "dp-warn";
     const n = isAmb && cleared[d.vehicle_id] ? cleared[d.vehicle_id].size : 0;
-    $("dp-msg").textContent = isAmb && d.siren ? `Clearing traffic: ${n} vehicles warned` : "No active warnings";
+    $("dp-msg").textContent = isAmb && d.siren ? `Clearing traffic: ${n} vehicle${n === 1 ? "" : "s"} warned` : "No active warnings";
     $("dp-meta").textContent = isAmb && d.siren ? "bubble engine · AMBULANCE_APPROACH" : "";
     gsap.set("#dp-arrow svg", { rotation: 0 });
   }
