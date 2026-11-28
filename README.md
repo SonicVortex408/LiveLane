@@ -4,6 +4,9 @@
 
 Configure 2026 Mobility Hackathon · Team `sherlock-codes`
 
+*Every monsoon, the same subways flood and the same ambulances get stuck. LiveLane lets the vehicles
+themselves warn each other.*
+
 Geofences today are drawn by hand and never change. Roads don't behave like that. In LiveLane the
 live vehicle data creates the geofences:
 
@@ -11,7 +14,7 @@ live vehicle data creates the geofences:
 |---|---|---|---|
 | 🚑 **Moving bubble** | An ambulance turns its siren on | The siren turns off, or the ambulance goes quiet | `AMBULANCE_APPROACH` to vehicles ahead and going the same way |
 | ⚠️ **Hazard zone** | 3 different vehicles brake hard within 100 m in 5 min (Andheri Subway waterlogging, WEH potholes) | 5 vehicles pass normally (it *heals*), or 15 min with no hard braking | `HAZARD_CREATED`, then `HAZARD_AHEAD` to approaching vehicles |
-| ◎ **Learned zone** | 3 different trucks stop within 120 m for 3+ min (EEH depot, fuel, dhaba) | Never: it is the fleet's memory | `ZONE_LEARNED`, then `SUSPICIOUS_STOP` for a 10+ min stop outside every known zone |
+| ◎ **Learned zone** | 3 different trucks stop within 120 m for 3+ min (EEH: Vikhroli depot, Ghatkopar fuel pump, Mulund check naka) | Never: it is the fleet's memory | `ZONE_LEARNED`, then `SUSPICIOUS_STOP` for a 10+ min stop outside every known zone |
 
 **Cross-link:** the bubble engine also reads the zones topic. When a live hazard zone is within 1 km
 ahead of an ambulance, it raises `AMBULANCE_ROUTE_HAZARD` for the control room. That way the three
@@ -71,7 +74,7 @@ simulator/         main.py (Kafka loop) · sim.py (scenarios) · routes.py (Mumb
 hazard_detector/   main.py · hazard.py   (pure logic, unit-tested)
 bubble_engine/     main.py · bubble.py
 stop_learner/      main.py · learner.py
-dashboard/         app.py · static/ (index.html, app.js, style.css, vendored Leaflet)
+dashboard/         app.py · static/ (index.html, app.js, style.css, vendored Leaflet + GSAP)
 tools/             offline.py (whole pipeline in-memory) · sync_common.py
 tests/             test_pipeline.py
 docs/              contracts.md · condense-setup.md · demo-script.md
@@ -90,6 +93,13 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
 copy .env.example .env                 # then put your Kafka password in .env
+```
+
+Trace the routes onto real roads once (free public OSRM router on OpenStreetMap data, no key),
+then commit `simulator/routes_traced.json` so Condense uses it too:
+
+```powershell
+python tools/trace_routes.py
 ```
 
 Create the four topics in the Kafka portal first (names above, replication 2, retention 1 day).
@@ -118,14 +128,31 @@ cd dashboard; uvicorn app:app --port 8000     # open http://localhost:8000
 | `--scenario` | What happens | Speed |
 |---|---|---|
 | `waterlogging` | 12 vehicles shuttle through the Andheri Subway. It floods, they brake hard, a hazard zone is born, approaching vehicles are warned. After 5 min the water recedes, 5 vehicles pass normally and the zone heals. Repeats every 8 min. | 1× |
-| `ambulance` | `MH02-AMB-108` runs WEH northbound, Kalanagar → Andheri, siren on, through 28 vehicles. Cars ahead light up. Siren off on arrival. Repeats every 8 min. | 1× |
+| `ambulance` | `MH01-AMB-108` runs the WEH northbound, Bandra (Kalanagar) → Andheri, siren on, through 36 vehicles on the Bandra–Goregaon stretch. Cars ahead light up. Siren off on arrival. Repeats every 8 min. | 1× |
 | `monsoon` | Ambulance run plus waterlogging on the WEH at Vile Parle. Shows the **cross-link** alert about 3 min in. | 1× |
-| `learn` | 7 trucks loop the EEH between the Wadala depot, a Vikhroli fuel stop and the Mulund check-naka dhaba (5 min stops). Three zones are learned. Then one truck stops 25 min between Kanjurmarg and Bhandup and gets flagged. | 60× |
+| `learn` | 7 trucks (MH-04 / MH-43) run the EEH between Sion and the Mulund check naka, stopping 5 min at the Vikhroli depot, the Ghatkopar fuel pump and the check naka. Three zones are learned. Then one truck stops 25 min at Bhandup and gets flagged. | 60× |
 | `all` | `waterlogging` + `monsoon` together (default) | 1× |
 
 To preview the UI with no Kafka at all: `LIVELANE_OFFLINE=monsoon uvicorn app:app` (PowerShell:
 `$env:LIVELANE_OFFLINE="monsoon"`). The page then shows an *offline preview* banner. Don't use it for
 the demo.
+
+## The command centre (dashboard)
+
+`http://localhost:8000` shows, all from the Kafka topics:
+
+- **Header:** stream status, network health (messages/s and simulator→screen lag), IST clock, voice toggle.
+- **KPIs:** vehicles warned, hazards auto-detected, zones learned, average detection latency, vehicles live.
+- **Map:** vehicles glide between updates; ambulance bubbles ride with the ambulance; hazard and learned zones
+  with pins; the road network; layer toggles; Dark / Satellite / Streets basemaps.
+- **Intelligence feed:** every alert with severity, vehicle, time and processing latency, filterable.
+- **Zone lifecycle:** created → updated → healed / expired, with active zones above history.
+- **Driver's-eye panel** (click any vehicle): plate, speed, heading, route, upcoming hazard with live distance,
+  active warnings, and an emergency state for ambulances. Voice reads the warnings once each.
+- **Signature moment:** when the bubble engine raises `AMBULANCE_ROUTE_HAZARD`, the map highlights the hazard, draws
+  the ambulance's route to it, shows the reported distance and latency, opens the ambulance's panel and speaks the warning.
+
+Nothing in the dashboard detects anything. It only displays what the engines publish.
 
 ## Deploying on Condense
 
@@ -144,7 +171,7 @@ Build, publish, deploy, and delete the draft.
 
 ## Limitations
 
-- **All vehicle data is synthetic** and comes from our simulator (the data generator). Routes are hand-traced approximations of real Mumbai roads.
+- **All vehicle data is synthetic** and comes from our simulator (the data generator). Routes follow real Mumbai roads (OSRM on OpenStreetMap), but both directions share one carriageway line.
 - Alerts go to the dashboard, not to real vehicles. Real delivery would need V2X or a driver app.
 - Each engine keeps its state in memory and runs as a single instance. A restart forgets learned zones (it re-learns them from the stream). Production would checkpoint state, for example to MongoDB through a Condense connector.
 - "Ahead" uses straight-line bearings, not road topology, so a parallel service road can occasionally count.
@@ -153,8 +180,9 @@ Build, publish, deploy, and delete the draft.
 ## Declarations
 
 - **AI tools:** Claude (Anthropic) helped write the code, the dashboard and this README. Every line was reviewed and is owned by the team. *(Add Vapr here if used.)*
-- **Libraries:** [confluent-kafka](https://github.com/confluentinc/confluent-kafka-python) (Apache 2.0), [FastAPI](https://fastapi.tiangolo.com) (MIT), [Uvicorn](https://www.uvicorn.org) (BSD-3), [python-dotenv](https://github.com/theskumar/python-dotenv) (BSD-3), [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, vendored in `dashboard/static/vendor/leaflet`), pytest (MIT).
-- **Map data:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), basemap tiles © [CARTO](https://carto.com/attributions). Fonts: Inter and JetBrains Mono (OFL) from Google Fonts.
+- **Libraries:** [confluent-kafka](https://github.com/confluentinc/confluent-kafka-python) (Apache 2.0), [FastAPI](https://fastapi.tiangolo.com) (MIT), [Uvicorn](https://www.uvicorn.org) (BSD-3), [python-dotenv](https://github.com/theskumar/python-dotenv) (BSD-3), [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, vendored in `dashboard/static/vendor/leaflet`), [GSAP](https://gsap.com) 3.13 (GSAP Standard "no charge" license, vendored in `dashboard/static/vendor/gsap`) for UI motion, pytest (MIT).
+- **Road geometry:** traced once with the public [OSRM](https://project-osrm.org) demo router (BSD-2) on OpenStreetMap data (`tools/trace_routes.py`).
+- **Map data and tiles:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Basemaps: Esri World Dark Gray Canvas and World Imagery (© Esri, Maxar, Earthstar Geographics; keyless public tile services, attribution shown on the map), with the standard OSM tiles as a fallback. Fonts: Inter and JetBrains Mono (OFL) from Google Fonts.
 - **Data:** synthetic only. No real people's locations.
 - **Outside help:** Configure 2026 mentors / Discord (add specifics if any).
 

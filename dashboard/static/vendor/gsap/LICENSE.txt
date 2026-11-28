@@ -1,0 +1,2 @@
+GSAP 3.13.0 (https://gsap.com) by GreenSock / Webflow.
+Distributed under the GSAP Standard "no charge" License: https://gsap.com/standard-license

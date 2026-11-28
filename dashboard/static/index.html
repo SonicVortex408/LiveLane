@@ -4,76 +4,173 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LiveLane</title>
+<meta name="description" content="LiveLane: real-time urban mobility intelligence for Mumbai, running on Condense.">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div class="brand">
-    <span class="logo">◉</span>
-    <div>
-      <h1>LiveLane</h1>
-      <p>Geofences that move, learn and heal themselves · Mumbai · on Condense</p>
-    </div>
-  </div>
-  <div class="counters">
-    <div class="ctr"><b id="c-warned">0</b><span>vehicles warned</span></div>
-    <div class="ctr"><b id="c-hazards">0</b><span>hazards auto-detected</span></div>
-    <div class="ctr"><b id="c-learned">0</b><span>zones learned</span></div>
-    <div class="ctr"><b id="c-latency">–</b><span>avg detection latency</span></div>
-    <div class="ctr"><b id="c-vehicles">0</b><span>vehicles live</span></div>
-  </div>
-  <div class="status">
-    <span id="conn" class="dot off"></span><span id="conn-text">connecting…</span>
-    <button id="voice" title="Speak critical alerts aloud">🔇 Voice off</button>
-  </div>
-</header>
-<div id="offline" hidden>OFFLINE PREVIEW: engines are running inside the dashboard. Not the Condense pipeline.</div>
-<div id="banner" hidden></div>
 
-<main>
-  <div id="map"></div>
-  <aside>
-    <section>
-      <h2>Live alerts <small id="alert-count"></small></h2>
-      <ol id="alerts"></ol>
-    </section>
-    <section>
-      <h2>Zone lifecycle</h2>
-      <ol id="lifecycle"></ol>
-    </section>
-  </aside>
-</main>
-
-<div id="legend">
-  <span><i class="sw bubble"></i>Ambulance bubble</span>
-  <span><i class="sw hazard"></i>Hazard zone</span>
-  <span><i class="sw learned"></i>Learned zone</span>
-  <span><i class="vd amb"></i>Ambulance</span>
-  <span><i class="vd warned"></i>Warned vehicle</span>
+<!-- Boot screen: shown until the first snapshot arrives (or 4 s) -->
+<div id="boot" aria-hidden="true">
+  <div class="boot-inner">
+    <svg class="logo-svg boot-logo" viewBox="0 0 48 48" aria-hidden="true">
+      <circle class="lg-ring r1" cx="24" cy="24" r="21"/>
+      <circle class="lg-ring r2" cx="24" cy="24" r="13"/>
+      <path class="lg-lane" d="M24 44 L24 30"/>
+      <circle class="lg-core" cx="24" cy="24" r="4.5"/>
+    </svg>
+    <div class="boot-word">LIVELANE</div>
+    <div class="boot-line"><span></span></div>
+    <div class="boot-status" id="boot-status">Connecting to the Kafka event stream…</div>
+  </div>
 </div>
 
-<div id="driver" hidden>
-  <div class="phone">
-    <div class="notch"></div>
-    <button class="close" id="driver-close" aria-label="Close">×</button>
-    <div class="dhead">
-      <div class="vid" id="d-id"></div>
-      <div class="vmeta" id="d-meta"></div>
+<div id="app">
+  <header id="hdr">
+    <div class="brand">
+      <svg class="logo-svg" viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="lg-ring r1" cx="24" cy="24" r="21"/>
+        <circle class="lg-ring r2" cx="24" cy="24" r="13"/>
+        <path class="lg-lane" d="M24 44 L24 30"/>
+        <circle class="lg-core" cx="24" cy="24" r="4.5"/>
+      </svg>
+      <div>
+        <div class="wordmark">LiveLane <span class="tag">Command Centre</span></div>
+        <div class="loc"><span class="loc-dot"></span>Mumbai network · Western &amp; Eastern suburbs</div>
+      </div>
     </div>
-    <div class="speed"><b id="d-speed">0</b><span>km/h</span></div>
-    <div class="arrowbox">
-      <div id="d-arrow" class="arrow">▲</div>
-      <div id="d-msg" class="dmsg">No alerts. Drive safe.</div>
+
+    <div class="hdr-right">
+      <div class="hstat" title="Messages per second arriving from Kafka, and how long a position takes from the simulator to this screen">
+        <span class="hlabel">Network</span>
+        <span class="hval"><i id="net-dot" class="sdot"></i><b id="net-state">Waiting</b></span>
+        <span class="hsub mono"><span id="net-rate">0</span> msg/s · lag <span id="net-lag">–</span></span>
+      </div>
+      <div class="hstat">
+        <span class="hlabel">Stream</span>
+        <span class="hval"><i id="conn-dot" class="sdot off"></i><b id="conn-text">Connecting</b></span>
+        <span class="hsub mono" id="conn-sub">ws /ws</span>
+      </div>
+      <div class="hstat clock">
+        <span class="hlabel">IST</span>
+        <span class="hval mono" id="clock">--:--:--</span>
+        <span class="hsub" id="date">&nbsp;</span>
+      </div>
+      <button id="voice" class="btn" aria-pressed="false" title="Speak warnings aloud">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12"/></svg>
+        <span>Voice off</span>
+      </button>
     </div>
-    <ol id="d-alerts"></ol>
-    <div class="dfoot">Driver's-eye view · alerts for this vehicle only</div>
-  </div>
+  </header>
+
+  <section id="kpis" aria-label="Key indicators">
+    <div class="kpi" data-kpi="warned"><span class="klabel">Vehicles warned</span><b class="kval" id="k-warned">0</b><span class="ksub">driver alerts delivered</span></div>
+    <div class="kpi" data-kpi="hazards"><span class="klabel">Hazards auto-detected</span><b class="kval hz" id="k-hazards">0</b><span class="ksub">from harsh-braking clusters</span></div>
+    <div class="kpi" data-kpi="learned"><span class="klabel">Zones learned</span><b class="kval lz" id="k-learned">0</b><span class="ksub">fleet stop patterns</span></div>
+    <div class="kpi" data-kpi="latency"><span class="klabel">Avg detection latency</span><b class="kval ac"><span id="k-latency">–</span><small> ms</small></b><span class="ksub">event → engine alert</span></div>
+    <div class="kpi" data-kpi="live"><span class="klabel">Vehicles live</span><b class="kval ok" id="k-live">0</b><span class="ksub">reporting in the last 15 s</span></div>
+  </section>
+
+  <div id="offline" hidden>OFFLINE PREVIEW · engines are running inside the dashboard process, not the Condense pipeline</div>
+
+  <main>
+    <section id="mapwrap" aria-label="Live map">
+      <div id="map"></div>
+
+      <div id="banner" class="map-banner" hidden>
+        <span class="b-kind" id="banner-kind"></span>
+        <span class="b-msg" id="banner-msg"></span>
+        <span class="b-lat mono" id="banner-lat"></span>
+      </div>
+
+      <div id="layers" class="map-card">
+        <div class="mc-title">Layers</div>
+        <label><input type="checkbox" data-layer="vehicles" checked><i class="sw veh"></i>Vehicles</label>
+        <label><input type="checkbox" data-layer="bubble" checked><i class="sw bubble"></i>Ambulance bubbles</label>
+        <label><input type="checkbox" data-layer="hazard" checked><i class="sw hazard"></i>Hazard zones</label>
+        <label><input type="checkbox" data-layer="learned" checked><i class="sw learned"></i>Learned zones</label>
+        <label><input type="checkbox" data-layer="routes" checked><i class="sw route"></i>Road network</label>
+        <div class="mc-sep"></div>
+        <label title="When the ambulance is warned about a hazard on its route, frame both on the map"><input type="checkbox" id="autofocus" checked><i class="sw focus"></i>Auto-focus critical</label>
+        <div class="mc-sep"></div>
+        <div class="mc-title">Basemap</div>
+        <div class="seg" id="basemaps">
+          <button data-base="Dark" class="on">Dark</button><button data-base="Satellite">Satellite</button><button data-base="Streets">Streets</button>
+        </div>
+      </div>
+
+      <!-- Driver's-eye panel -->
+      <aside id="driver" class="map-card" hidden aria-live="polite">
+        <div class="dp-emergency" id="dp-emergency" hidden>
+          <span class="em-dot"></span>EMERGENCY PRIORITY · SIREN ON
+        </div>
+        <div class="dp-head">
+          <div>
+            <div class="plate" id="dp-plate">MH 02 CX 0000</div>
+            <div class="dp-type" id="dp-type">car</div>
+          </div>
+          <button class="iconbtn" id="dp-close" aria-label="Close driver panel">×</button>
+        </div>
+        <div class="dp-row dp-gauges">
+          <div class="dp-speed"><b id="dp-speed">0</b><span>km/h</span></div>
+          <div class="compass" title="Heading">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <circle cx="40" cy="40" r="34" class="c-ring"/>
+              <g class="c-ticks"><path d="M40 4v7M40 69v7M4 40h7M69 40h7"/></g>
+              <text x="40" y="18" class="c-n">N</text>
+              <g id="dp-needle"><path d="M40 16 L46 44 L40 40 L34 44 Z" class="c-needle"/></g>
+            </svg>
+            <span class="mono" id="dp-heading">0° N</span>
+          </div>
+        </div>
+        <div class="dp-row dp-kv"><span>Route</span><b id="dp-route">–</b></div>
+        <div class="dp-hazard" id="dp-hazard">
+          <div class="dph-label">Upcoming hazard</div>
+          <div class="dph-main"><span id="dp-hz-name">None reported</span><b class="mono" id="dp-hz-dist"></b></div>
+          <div class="dph-sub" id="dp-hz-sub">The engines haven't flagged a hazard on this vehicle's path.</div>
+        </div>
+        <div class="dp-warn" id="dp-warn">
+          <div class="arrow" id="dp-arrow"><svg viewBox="0 0 24 24"><path d="M12 3 L19 20 L12 16 L5 20 Z"/></svg></div>
+          <div class="dpw-text"><div class="dpw-msg" id="dp-msg">No active warnings</div><div class="dpw-meta mono" id="dp-meta"></div></div>
+        </div>
+        <div class="dp-sub-title">Active warnings <span id="dp-count"></span></div>
+        <ol id="dp-alerts" class="dp-list"></ol>
+        <div class="dp-row dp-kv dp-foot"><span>Last event</span><b class="mono" id="dp-last">–</b></div>
+      </aside>
+
+      <div id="legend" class="map-card">
+        <span><i class="sw bubble"></i>Ambulance bubble</span>
+        <span><i class="sw hazard"></i>Hazard</span>
+        <span><i class="sw learned"></i>Learned zone</span>
+        <span><i class="vd amb"></i>Ambulance</span>
+        <span><i class="vd warned"></i>Warned</span>
+      </div>
+    </section>
+
+    <aside id="side">
+      <section class="panel" id="feed-panel">
+        <div class="ph">
+          <h2>Intelligence feed</h2>
+          <div class="seg small" id="feed-filter">
+            <button data-f="all" class="on">All</button><button data-f="critical">Critical</button><button data-f="warning">Warning</button><button data-f="info">Info</button>
+          </div>
+        </div>
+        <ol id="feed" class="list"></ol>
+        <div class="empty" id="feed-empty">Waiting for the first alert from the engines…</div>
+      </section>
+      <section class="panel" id="life-panel">
+        <div class="ph"><h2>Zone lifecycle</h2><span class="ph-meta mono" id="life-meta">0 active</span></div>
+        <ol id="life" class="list"></ol>
+        <div class="empty" id="life-empty">No zones yet. They appear when the data creates them.</div>
+      </section>
+    </aside>
+  </main>
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/gsap/gsap.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
