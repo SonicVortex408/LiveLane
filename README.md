@@ -26,6 +26,25 @@ gets there).
 
 The logic is rule-based stream processing, not AI. Every threshold is listed below.
 
+## For the jury
+
+- **Condense pipeline:** workspace **`SherlockCodes`** on [app.condense.io](https://app.condense.io), Pipelines page.
+  Four apps, all running and linked on the canvas: **LiveLane Simulator** (Input Connector) → `vehicle_positions` →
+  **Hazard Detector**, **Bubble Engine**, **Stop Learner** (Transforms), plus the `zones (cross-link)` link from the
+  Hazard Detector to the Bubble Engine. Each app's **Logs** tab shows it working: the Bubble Engine logs
+  `AMBULANCE_ROUTE_HAZARD` about every 8 minutes, and the Stop Learner logs `ZONE_LEARNED` and `SUSPICIOUS_STOP`.
+  The organisers' team can open the workspace; if you need an invite, ask the team leader on the Configure Discord
+  and we'll add you. No passwords are shared here or in the form.
+- **What to look at in the code:** the three engines are `hazard_detector/hazard.py`, `bubble_engine/bubble.py` and
+  `stop_learner/learner.py`; the simulator is `simulator/sim.py`. Each Condense app folder holds its own Dockerfile.
+- **Check the logic without Kafka (about 1 minute):** `pip install -r requirements-dev.txt` then `python -m pytest tests -q`
+  runs the whole pipeline in memory (7 tests), and `python tools/offline.py --scenario monsoon --seconds 300` prints the alerts it produces.
+- **The dashboard** has no login. It runs on a laptop and only displays what the engines publish
+  ([how to run it](#the-command-centre-dashboard)); it needs Hackathon Kafka credentials, set as environment variables.
+- **What is simulated:** all vehicle data (83 vehicles on real Mumbai road geometry). Everything else is real: the
+  Condense apps, the Kafka topics, the engines and the alerts.
+- **Diagrams:** [architecture](docs/architecture.png) and the [Condense pipeline](docs/screenshots/condense-pipeline.png).
+
 ## Architecture
 
 ![LiveLane architecture](docs/architecture.png)
